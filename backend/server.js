@@ -14,6 +14,7 @@ const packageRoutes = require('./routes/packageRoutes');
 const categoryRoutes = require('./routes/categoryRoutes');
 const settingRoutes = require('./routes/settingRoutes');
 const billRoutes = require('./routes/billRoutes');
+const ticketBillRoutes = require('./routes/ticketBillRoutes');
 const paymentRoutes = require('./routes/paymentRoutes');
 const expenseRoutes = require('./routes/expenseRoutes');
 const emailRoutes = require('./routes/emailRoutes');
@@ -51,7 +52,7 @@ const corsOptions = {
     const clean = origin.trim().replace(/\/+$/, '');
     if (
       allowedOriginSet.has(clean) ||
-      /^http:\/\/localhost:\d+$/.test(clean) ||
+      /^http:\/\/(localhost|127\.0\.0\.1(?:\.nip\.io)?):\d+$/.test(clean) ||
       /\.vercel\.app$/.test(clean) ||
       /\.netlify\.app$/.test(clean) ||
       clean.includes('bangalirberano') ||
@@ -121,6 +122,9 @@ app.use('/settings', settingRoutes);
 
 app.use('/api/bills', billRoutes);
 app.use('/bills', billRoutes);
+
+app.use('/api/ticket-bills', ticketBillRoutes);
+app.use('/ticket-bills', ticketBillRoutes);
 
 app.use('/api/payments', paymentRoutes);
 app.use('/payments', paymentRoutes);

@@ -72,7 +72,7 @@ export default function BillPrintPage() {
 
       <div className="w-full max-w-[210mm] min-h-[297mm] mx-auto p-6 bg-white shadow-2xl print:shadow-none print:w-auto print:max-w-none print:min-h-[99vh] flex flex-col print:p-0" id="print-area">
         {/* Header */}
-        <div className="flex justify-between items-start border-b-2 border-indigo-900 pb-4 mb-4">
+        <div className="flex flex-col sm:flex-row justify-between items-start gap-4 border-b-2 border-indigo-900 pb-6 mb-5">
           <div>
             <div className="flex items-center gap-3 mb-2">
               <img src="/logo.png?v=4" alt="Bangalir Berano Logo" className="h-8 w-8 rounded-full object-cover" />
@@ -80,10 +80,10 @@ export default function BillPrintPage() {
                 BANGALIR BERANO<sup className="text-[10px] font-bold text-indigo-900 ml-0.5 -top-1 relative">TM</sup>
               </h1>
             </div>
-            <p className="text-sm font-semibold text-slate-700">Tours and Travels Operator</p>
-            <p className="text-xs text-slate-600 mt-1">42, B G G Sarani, Radha Neel Nibas-II, Bhadrakali, Uttarpara, Hooghly, WB - 712232.<br/>Land Mark : Near Bhadrakali Youth Core Club.</p>
+            <p className="text-sm font-semibold text-slate-700">Tours and Travels</p>
+            <p className="text-xs text-slate-600 mt-1.5 leading-relaxed max-w-md">42, B G G Sarani, Radha Neel Nibas-II, Bhadrakali, Uttarpara, Hooghly, WB - 712232. Land Mark : Near Bhadrakali Youth Core Club.</p>
           </div>
-          <div className="text-right text-xs text-slate-600 space-y-1 mt-2">
+          <div className="sm:text-right text-xs text-slate-600 space-y-1 sm:mt-2 shrink-0">
             <p><span className="font-bold">MSME:</span> UDYAM-WB-07-0135043</p>
             <p><span className="font-bold">Trade License:</span> 0917P1800240190</p>
             <p><span className="font-bold">Phone:</span> {BRAND.phone}</p>

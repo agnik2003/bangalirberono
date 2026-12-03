@@ -88,11 +88,10 @@ export default function AdminAllCustomers() {
   };
 
   const handleSendCustomerMessage = () => {
-    if (!sharePhone) return;
-    const phone = sharePhone.replace(/[^\d]/g, '');
-    const intlPhone = phone.startsWith('91') ? phone : '91' + phone;
-    
     if (customerContactModal.type === 'whatsapp') {
+      if (!sharePhone) return;
+      const phone = sharePhone.replace(/[^\d]/g, '');
+      const intlPhone = phone.startsWith('91') ? phone : '91' + phone;
       window.open(`https://wa.me/${intlPhone}?text=${encodeURIComponent(shareMessage)}`, '_blank');
     } else {
       window.open(`mailto:${customerContactModal.customer.email || ''}?subject=${encodeURIComponent('Updates from Bangalir Berano')}&body=${encodeURIComponent(shareMessage)}`, '_blank');

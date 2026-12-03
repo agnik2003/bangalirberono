@@ -1,6 +1,12 @@
 const getApiBase = () => {
   if (typeof window !== 'undefined') {
-    const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    const hostname = window.location.hostname;
+    const isLocal =
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1' ||
+      hostname.endsWith('.nip.io') ||
+      /^192\.168\./.test(hostname) ||
+      /^10\./.test(hostname);
     if (!isLocal) {
       // In production (live domain): NEVER use localhost API URL!
       const envUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
@@ -9,6 +15,9 @@ const getApiBase = () => {
       }
       return `${window.location.origin}/api`;
     }
+    const envUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+    if (envUrl) return envUrl.endsWith('/api') ? envUrl : `${envUrl}/api`;
+    return `http://${hostname}:5000/api`;
   }
   const envUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
   if (envUrl) return envUrl.endsWith('/api') ? envUrl : `${envUrl}/api`;

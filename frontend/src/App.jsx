@@ -28,6 +28,7 @@ import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
 import RefundPolicyPage from './pages/RefundPolicyPage';
 import ScrollToTop from './components/ScrollToTop';
 import BillPrintPage from './pages/BillPrintPage';
+import TicketBillPrintPage from './pages/TicketBillPrintPage';
 import AdminUnpaidBills from './pages/AdminUnpaidBills';
 import AdminAllCustomers from './pages/AdminAllCustomers';
 import GalleryPage from './pages/GalleryPage';
@@ -129,6 +130,8 @@ export default function App() {
           <Route path="/admin/bill/:id" element={<BillPrintPage />} />
           <Route path="/invoice/:id" element={<BillPrintPage />} />
           <Route path="/bill/:id" element={<BillPrintPage />} />
+          <Route path="/admin/ticket-bill/:id" element={<TicketBillPrintPage />} />
+          <Route path="/ticket-invoice/:id" element={<TicketBillPrintPage />} />
         </Routes>
       </motion.div>
     </AnimatePresence>

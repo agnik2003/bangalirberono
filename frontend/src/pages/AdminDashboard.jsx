@@ -4,10 +4,11 @@ import {
   LogOut, LayoutDashboard, Settings, Users, Image as ImageIcon,
   Calendar, Edit3, Trash2, CheckCircle, XCircle, Plus, X,
   Upload, Loader2, AlertCircle, ChevronDown, ChevronUp, List, FileText, FilePlus, Printer, Search, Bell, MapPin, RefreshCw,
-  Images, FolderOpen, FolderPlus, Pencil
+  Images, FolderOpen, FolderPlus, Pencil, Ticket, Plane, Train, Bus, Mail, Eye, MessageCircle
 } from 'lucide-react';
 import { BRAND, EXPERIENCES, API, authFetch, getGalleryImageUrl } from '../data/constants';
 import BillModal from '../components/BillModal';
+import TicketBillModal from '../components/TicketBillModal';
 import BookingModal from '../components/BookingModal';
 
 
@@ -514,21 +515,32 @@ export default function AdminDashboard() {
   const [enquiries, setEnquiries] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [bills, setBills] = useState([]);
+  const [ticketBills, setTicketBills] = useState([]);
   const [packages, setPackages] = useState([]);
   const [categories, setCategories] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [loadingEnquiries, setLoadingEnquiries] = useState(true);
   const [loadingBookings, setLoadingBookings] = useState(true);
   const [loadingBills, setLoadingBills] = useState(true);
+  const [loadingTicketBills, setLoadingTicketBills] = useState(true);
   const [loadingPackages, setLoadingPackages] = useState(true);
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [loadingCustomers, setLoadingCustomers] = useState(true);
 
   const [showBookingModal, setShowBookingModal] = useState(false);
   const [showBillModal, setShowBillModal] = useState(false);
+  const [showTicketBillModal, setShowTicketBillModal] = useState(false);
   const [showCustomerModal, setShowCustomerModal] = useState(false);
   const [billingBooking, setBillingBooking] = useState(null);
   const [editingBill, setEditingBill] = useState(null);
+  const [editingTicketBill, setEditingTicketBill] = useState(null);
+
+  // Separate filters for Ticket Billing (completely independent from Tour Billing)
+  const [ticketSearch, setTicketSearch] = useState('');
+  const [ticketModeFilter, setTicketModeFilter] = useState('all');
+  const [ticketStatusFilter, setTicketStatusFilter] = useState('all');
+  const [ticketDateFrom, setTicketDateFrom] = useState('');
+  const [ticketDateTo, setTicketDateTo] = useState('');
   const [editingBooking, setEditingBooking] = useState(null);
   const [editingCustomer, setEditingCustomer] = useState(null);
 
@@ -673,7 +685,76 @@ Thank you for choosing Bangalir Berano!`;
   const openEmail = (bill) => {
     setShareEmail(bill.customerEmail || '');
     setShareMsg('');
-    setShareModal({ type: 'email', bill });
+    setShareModal({ type: 'email', kind: 'tour', bill });
+  };
+
+  // ── Ticket WhatsApp & Email Share (completely separate) ────────────────────
+  const openTicketWhatsApp = (tb) => {
+    const phone = tb.customerPhone?.replace(/[^\d]/g, '');
+    if (!phone) {
+      setSharePhone('');
+      setShareMsg('');
+      setShareModal({ type: 'whatsapp', kind: 'ticket', bill: tb });
+      return;
+    }
+    sendTicketWhatsApp(phone, tb);
+  };
+
+  const sendTicketWhatsApp = (rawPhone, tb) => {
+    const phone = rawPhone.replace(/[^\d]/g, '');
+    const intlPhone = phone.startsWith('91') ? phone : '91' + phone;
+    const t = parseFloat(tb.totalAmount) || 0;
+    const p = parseFloat(tb.advancePaid) || 0;
+    const parsedDue = parseFloat(tb.dueAmount);
+    const due = Number.isFinite(parsedDue) ? parsedDue : Math.max(0, t - p);
+    const status = tb.paymentStatus || (p === 0 ? 'PENDING' : (p >= t && t > 0 ? 'PAID' : 'PARTIALLY PAID'));
+
+    const origin = window.location.origin.includes('localhost')
+      ? window.location.origin.replace('localhost', '127.0.0.1.nip.io')
+      : window.location.origin;
+    const ticketLink = `${origin}/ticket-invoice/${tb._id}`;
+
+    const paxParts = [];
+    if ((parseInt(tb.adultsCount, 10) || 0) > 0) paxParts.push(`${tb.adultsCount} ${tb.adultsCount === 1 ? 'Adult' : 'Adults'}`);
+    if ((parseInt(tb.childrenCount, 10) || 0) > 0) paxParts.push(`${tb.childrenCount} ${tb.childrenCount === 1 ? 'Child' : 'Children'}`);
+    if ((parseInt(tb.infantsCount, 10) || 0) > 0) paxParts.push(`${tb.infantsCount} ${tb.infantsCount === 1 ? 'Infant' : 'Infants'}`);
+    const paxStr = paxParts.join(', ') || '1 Adult';
+    const routeStr = [tb.fromLocation, tb.toLocation].filter(Boolean).join(' → ') || 'N/A';
+
+    const msg = `Dear ${tb.customerName},
+
+Your *${tb.ticketType || 'Ticket'}* booking with *Bangalir Berano* is ready!
+
+*Ticket Invoice Details:*
+Bill No: ${tb.billNumber}
+Mode: ${tb.ticketType || 'Train'} (${tb.tripMode || 'One Way'})
+Route: ${routeStr}
+Travel Date: ${tb.travelDate || 'Flexible'}${tb.tripMode === 'Round Trip' && tb.returnDate ? `\nReturn Date: ${tb.returnDate}` : ''}
+Passengers: ${paxStr}${tb.carrierName ? `\nCarrier: ${tb.carrierName}` : ''}${tb.pnrNumber ? `\nPNR: ${tb.pnrNumber}` : ''}
+
+*Payment Summary:*
+Total: ₹${t.toLocaleString('en-IN')}
+Paid: ₹${p.toLocaleString('en-IN')}
+Balance Due: ₹${due.toLocaleString('en-IN')}
+Status: *${status}*
+
+📄 View Ticket Invoice:
+${ticketLink}
+
+For queries:
++91 9830033647
+contact@bangalirberano.com
+
+Thank you for choosing Bangalir Berano!`;
+    const url = `https://wa.me/${intlPhone}?text=${encodeURIComponent(msg)}`;
+    window.open(url, '_blank');
+    setShareModal(null);
+  };
+
+  const openTicketEmail = (tb) => {
+    setShareEmail(tb.customerEmail || '');
+    setShareMsg('');
+    setShareModal({ type: 'email', kind: 'ticket', bill: tb });
   };
 
   const sendEmail = async () => {
@@ -681,8 +762,12 @@ Thank you for choosing Bangalir Berano!`;
     setShareSending(true); setShareMsg('');
     try {
       const bill = shareModal.bill;
-      const billUrl = `${window.location.origin}/admin/bill/${bill._id}`;
-      const res = await authFetch(`${API}/email/send-bill`, {
+      const isTicket = shareModal.kind === 'ticket';
+      const billUrl = isTicket
+        ? `${window.location.origin}/admin/ticket-bill/${bill._id}`
+        : `${window.location.origin}/admin/bill/${bill._id}`;
+      const endpoint = isTicket ? `${API}/email/send-ticket-bill` : `${API}/email/send-bill`;
+      const res = await authFetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ toEmail: shareEmail, bill, billUrl, clientUrl: window.location.origin }),
@@ -862,6 +947,14 @@ Thank you for choosing Bangalir Berano!`;
     } catch { } finally { setLoadingBills(false); }
   }, []);
 
+  const fetchTicketBills = useCallback(async () => {
+    try {
+      const res = await authFetch(`${API}/ticket-bills`);
+      const data = await res.json();
+      if (data.success) setTicketBills(data.data);
+    } catch { } finally { setLoadingTicketBills(false); }
+  }, []);
+
   const fetchPackages = useCallback(async () => {
     setLoadingPackages(true);
     try {
@@ -1024,13 +1117,13 @@ Thank you for choosing Bangalir Berano!`;
           navigate('/admin');
           return;
         }
-        fetchEnquiries(); fetchBookings(); fetchPackages(); fetchCategories(); fetchBills(); fetchCustomers(); fetchGalleryFolders();
+        fetchEnquiries(); fetchBookings(); fetchPackages(); fetchCategories(); fetchBills(); fetchTicketBills(); fetchCustomers(); fetchGalleryFolders();
       } catch {
         navigate('/admin');
       }
     };
     checkAuth();
-  }, [navigate, fetchEnquiries, fetchBookings, fetchPackages, fetchCategories, fetchBills, fetchCustomers, fetchGalleryFolders]);
+  }, [navigate, fetchEnquiries, fetchBookings, fetchPackages, fetchCategories, fetchBills, fetchTicketBills, fetchCustomers, fetchGalleryFolders]);
 
   const handleApproveEnquiry = async (id) => {
     if (!window.confirm('Approve this enquiry and move to Bookings?')) return;
@@ -1057,6 +1150,11 @@ Thank you for choosing Bangalir Berano!`;
     if (!window.confirm('Delete this bill?')) return;
     const res = await authFetch(`${API}/bills/${id}`, { method: 'DELETE' });
     if (res.ok) { fetchBills(); }
+  };
+  const handleDeleteTicketBill = async (id) => {
+    if (!window.confirm('Delete this ticket bill?')) return;
+    const res = await authFetch(`${API}/ticket-bills/${id}`, { method: 'DELETE' });
+    if (res.ok) { fetchTicketBills(); }
   };
   const handleDeletePackage = async (id) => {
     if (!window.confirm('Delete this package? This cannot be undone.')) return;
@@ -1180,6 +1278,7 @@ Thank you for choosing Bangalir Berano!`;
     { id: 'categories', label: 'Categories', icon: List, count: categories.length },
     { id: 'gallery', label: 'Gallery', icon: ImageIcon, count: galleryFolders.length },
     { id: 'notifications', label: 'Notifications', icon: Bell, count: notifications.length },
+    { id: 'ticket-bills', label: 'Ticket Billing', icon: Ticket, count: ticketBills.length, isSeparate: true },
   ];
 
   const filterSel = "bg-white border border-slate-200 rounded-xl px-4 py-2 text-sm text-slate-500 focus:outline-none focus:border-indigo-500 focus:text-slate-900";
@@ -1222,7 +1321,7 @@ Thank you for choosing Bangalir Berano!`;
           <h2 className="text-base font-bold text-indigo-600 tracking-widest uppercase">Admin</h2>
         </div>
         <nav className="flex-1 p-3 space-y-1">
-          {NAV.map(({ id, label, icon: Icon, count, isAction }) => {
+          {NAV.map(({ id, label, icon: Icon, count, isAction, isSeparate }) => {
             const hasAlert = id === 'notifications' && count > 0;
             if (isAction && id === 'add-booking') {
               return (
@@ -1264,6 +1363,11 @@ Thank you for choosing Bangalir Berano!`;
             }
             return (
               <div key={id}>
+                {isSeparate && (
+                  <div className="my-3 pt-3 border-t border-slate-200">
+                    <p className="px-4 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Separate Module</p>
+                  </div>
+                )}
                 <button onClick={() => {
                   if (id === 'customers-ext') {
                     window.open('/admin/all-customers', '_blank');
@@ -1275,6 +1379,7 @@ Thank you for choosing Bangalir Berano!`;
                   } else {
                     setActiveTab(id);
                     if (id === 'packages') fetchPackages();
+                    if (id === 'ticket-bills') fetchTicketBills();
                   }
                 }}
                   className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl font-semibold text-sm transition-colors ${activeTab === id ? 'bg-indigo-50 text-indigo-600' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
@@ -1311,7 +1416,7 @@ Thank you for choosing Bangalir Berano!`;
       </aside>
 
       {/* ── Main ── */}
-      <main className="flex-1 p-6 md:p-10 max-h-screen overflow-y-auto">
+      <main className="flex-1 min-w-0 p-6 md:p-10 max-h-screen overflow-y-auto">
         <header className="mb-8">
           <h1 className="text-2xl md:text-3xl font-bold text-slate-900 mb-1">Welcome to {BRAND.name} Admin</h1>
           <p className="text-slate-500 text-sm">Manage your packages, enquiries and bookings.</p>
@@ -1605,15 +1710,15 @@ Thank you for choosing Bangalir Berano!`;
                   : bills.length === 0 ? <div className="p-10 text-center text-slate-500">No bills generated yet.</div>
                     : filterData(bills).length === 0 ? <div className="p-10 text-center text-slate-500">No bills match your search.</div>
                       : (
-                        <table className="w-full text-left text-sm whitespace-nowrap">
-                          <thead className="bg-white text-slate-400 uppercase tracking-wider text-[11px] font-bold">
+                        <table className="w-full text-left text-sm">
+                          <thead className="bg-white text-slate-400 uppercase tracking-wider text-[11px] font-bold border-b border-slate-200">
                             <tr>
-                              <th className="px-6 py-4">Bill Date & No</th>
-                              <th className="px-6 py-4">Customer Name</th>
-                              <th className="px-6 py-4">Package & Travel</th>
-                              <th className="px-6 py-4">Amounts (Total/Paid/Due)</th>
-                              <th className="px-6 py-4">Status</th>
-                              <th className="px-6 py-4 text-right">Action</th>
+                              <th className="px-4 py-3.5">Bill Date &amp; No</th>
+                              <th className="px-4 py-3.5">Customer</th>
+                              <th className="px-4 py-3.5">Package &amp; Travel</th>
+                              <th className="px-4 py-3.5">Amounts</th>
+                              <th className="px-4 py-3.5">Status</th>
+                              <th className="px-4 py-3.5 text-right">Action</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-200 text-slate-500">
@@ -1625,32 +1730,32 @@ Thank you for choosing Bangalir Berano!`;
 
                               return (
                                 <tr key={bl._id} className="hover:bg-slate-50 transition-colors">
-                                  <td className="px-6 py-5">
-                                    <div className="flex items-center gap-2 mb-1"><Calendar size={13} className="text-indigo-600" /><span className="font-bold text-slate-700">{new Date(bl.billDate).toLocaleDateString()}</span></div>
-                                    <p className="text-[12px] text-slate-600"><span className="font-bold text-slate-400 mr-1">Bill No:</span> <span className="font-bold text-slate-900">{bl.billNumber}</span></p>
+                                  <td className="px-4 py-4 whitespace-nowrap">
+                                    <div className="flex items-center gap-1.5 mb-1"><Calendar size={13} className="text-indigo-600" /><span className="font-bold text-slate-700 text-xs">{new Date(bl.billDate).toLocaleDateString()}</span></div>
+                                    <p className="text-xs text-slate-900 font-bold">{bl.billNumber}</p>
                                   </td>
-                                  <td className="px-6 py-5">
-                                    <p className="text-slate-900 font-semibold mb-1">{bl.customerName}</p>
-                                    <p className="text-[12px] text-slate-600"><span className="font-bold text-slate-400 mr-1">Phone:</span> {bl.customerPhone}</p>
+                                  <td className="px-4 py-4">
+                                    <p className="text-slate-900 font-semibold mb-0.5">{bl.customerName}</p>
+                                    <p className="text-xs text-slate-500">{bl.customerPhone}</p>
                                   </td>
-                                  <td className="px-6 py-5">
-                                    <div className="mb-2"><span className="px-3 py-1 rounded-full bg-indigo-50 text-indigo-600 text-[11px] font-bold">{bl.packageName || 'N/A'}</span></div>
-                                    <p className="text-[12px] text-slate-600"><span className="font-bold text-slate-400 mr-1">Travel Date:</span> {bl.travelDate}</p>
+                                  <td className="px-4 py-4">
+                                    <div className="mb-1"><span className="inline-block px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-600 text-[11px] font-bold">{bl.packageName || 'N/A'}</span></div>
+                                    <p className="text-xs text-slate-500">{bl.travelDate}</p>
                                   </td>
-                                  <td className="px-6 py-5">
-                                    <p className="font-bold text-slate-900">Total: ₹{bl.totalAmount}</p>
+                                  <td className="px-4 py-4 whitespace-nowrap">
+                                    <p className="font-bold text-slate-900 text-xs">Total: ₹{bl.totalAmount}</p>
                                     <p className="text-xs text-emerald-600">Paid: ₹{bl.advancePaid}</p>
                                     <p className="text-xs text-red-600 font-bold">Due: ₹{bl.dueAmount}</p>
                                   </td>
-                                  <td className="px-6 py-5">
+                                  <td className="px-4 py-4 whitespace-nowrap">
                                     <span className={`px-2 py-1 rounded text-[10px] font-bold tracking-wider ${statusColor}`}>{status}</span>
                                   </td>
-                                  <td className="px-6 py-5 text-right">
-                                    <div className="flex justify-end gap-1 flex-wrap">
-                                      <button onClick={() => openWhatsApp(bl)} className="px-3 py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg font-bold text-xs transition-colors border border-emerald-200 flex items-center gap-1"><span>📱</span> WhatsApp</button>
-                                      <button onClick={() => openEmail(bl)} className="px-3 py-1.5 bg-sky-50 text-sky-700 hover:bg-sky-100 rounded-lg font-bold text-xs transition-colors border border-sky-200 flex items-center gap-1"><span>✉️</span> Email</button>
-                                      <button onClick={() => setEditingBill({ _id: bl._id })} className="px-3 py-1.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg font-bold text-xs transition-colors border border-indigo-200">View Bill</button>
-                                      <button onClick={() => handleDeleteBill(bl._id)} className="px-3 py-1.5 bg-red-50 text-red-700 hover:bg-red-100 rounded-lg font-bold text-xs transition-colors border border-red-200">Delete</button>
+                                  <td className="px-4 py-4 text-right whitespace-nowrap">
+                                    <div className="inline-flex items-center justify-end gap-1.5">
+                                      <button onClick={() => openWhatsApp(bl)} title="Send via WhatsApp" className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 flex items-center justify-center transition-colors"><MessageCircle size={15} /></button>
+                                      <button onClick={() => openEmail(bl)} title="Send via Email" className="w-8 h-8 rounded-lg bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 flex items-center justify-center transition-colors"><Mail size={15} /></button>
+                                      <button onClick={() => setEditingBill({ _id: bl._id })} title="View / Edit Bill" className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 flex items-center justify-center transition-colors"><Eye size={15} /></button>
+                                      <button onClick={() => handleDeleteBill(bl._id)} title="Delete Bill" className="w-8 h-8 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 flex items-center justify-center transition-colors"><Trash2 size={15} /></button>
                                     </div>
                                   </td>
                                 </tr>
@@ -1790,7 +1895,12 @@ Thank you for choosing Bangalir Berano!`;
 
               <div className="bg-slate-50 rounded-xl p-4 mb-5 text-sm">
                 <p className="font-bold text-slate-900">{shareModal.bill.customerName}</p>
-                <p className="text-slate-500">{shareModal.bill.billNumber} • {shareModal.bill.packageName || 'Tour Package'}</p>
+                <p className="text-slate-500">
+                  {shareModal.bill.billNumber} •{' '}
+                  {shareModal.kind === 'ticket'
+                    ? `${shareModal.bill.ticketType || 'Ticket'} (${[shareModal.bill.fromLocation, shareModal.bill.toLocation].filter(Boolean).join(' → ') || 'Ticket Booking'})`
+                    : (shareModal.bill.packageName || 'Tour Package')}
+                </p>
               </div>
 
               {shareModal.type === 'whatsapp' ? (
@@ -1808,7 +1918,11 @@ Thank you for choosing Bangalir Berano!`;
                   <div className="flex gap-3 mt-5">
                     <button onClick={() => setShareModal(null)} className="flex-1 py-3 rounded-xl border-2 border-slate-200 font-bold text-slate-600 hover:bg-slate-50">Cancel</button>
                     <button
-                      onClick={() => sendWhatsApp(sharePhone || shareModal.bill.customerPhone || '', shareModal.bill)}
+                      onClick={() => {
+                        const targetPhone = sharePhone || shareModal.bill.customerPhone || '';
+                        if (shareModal.kind === 'ticket') sendTicketWhatsApp(targetPhone, shareModal.bill);
+                        else sendWhatsApp(targetPhone, shareModal.bill);
+                      }}
                       disabled={!sharePhone && !shareModal.bill.customerPhone}
                       className="flex-1 py-3 rounded-xl bg-emerald-500 text-white font-bold hover:bg-emerald-600 transition-colors disabled:opacity-40"
                     >Open WhatsApp</button>
@@ -2350,6 +2464,265 @@ Thank you for choosing Bangalir Berano!`;
             </div>
           </div>
         )}
+
+        {/* ===  ===  ===  ===   TICKET BILLING (COMPLETELY SEPARATE MODULE) ===  ===  ===  ===   */}
+        {activeTab === 'ticket-bills' && (() => {
+          const totalTicketRevenue = ticketBills.reduce((s, b) => s + (parseFloat(b.totalAmount) || 0), 0);
+          const totalTicketCollected = ticketBills.reduce((s, b) => s + (parseFloat(b.advancePaid) || 0), 0);
+          const totalTicketDue = ticketBills.reduce((s, b) => s + (parseFloat(b.dueAmount) || 0), 0);
+          const totalAdults = ticketBills.reduce((s, b) => s + (parseInt(b.adultsCount, 10) || 0), 0);
+          const totalChildren = ticketBills.reduce((s, b) => s + (parseInt(b.childrenCount, 10) || 0), 0);
+          const flightCount = ticketBills.filter(b => b.ticketType === 'Flight').length;
+          const trainCount = ticketBills.filter(b => b.ticketType === 'Train').length;
+          const busCount = ticketBills.filter(b => b.ticketType === 'Bus').length;
+
+          const filteredTickets = ticketBills.filter(item => {
+            if (ticketModeFilter !== 'all' && item.ticketType !== ticketModeFilter) return false;
+            if (ticketStatusFilter !== 'all' && item.paymentStatus !== ticketStatusFilter) return false;
+
+            const d = new Date(item.billDate || item.createdAt);
+            if (ticketDateFrom) {
+              const from = new Date(ticketDateFrom);
+              from.setHours(0, 0, 0, 0);
+              if (d < from) return false;
+            }
+            if (ticketDateTo) {
+              const to = new Date(ticketDateTo);
+              to.setHours(23, 59, 59, 999);
+              if (d > to) return false;
+            }
+
+            if (ticketSearch.trim() !== '') {
+              const q = ticketSearch.toLowerCase().trim();
+              const fields = [
+                item.customerName,
+                item.customerPhone,
+                item.billNumber,
+                item.pnrNumber,
+                item.fromLocation,
+                item.toLocation,
+                item.carrierName,
+              ].map(v => (v || '').toLowerCase());
+              if (!fields.some(f => f.includes(q))) return false;
+            }
+            return true;
+          });
+
+          return (
+            <div className="space-y-8">
+              {/* Separate Ticket Revenue & Stats Overview */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+                <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm">
+                  <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Total Ticket Bills</h3>
+                  <p className="text-3xl font-extrabold text-slate-900">{ticketBills.length}</p>
+                  <p className="text-xs font-semibold text-slate-500 mt-2">
+                    ✈️ {flightCount} Flight • 🚆 {trainCount} Train • 🚌 {busCount} Bus
+                  </p>
+                  <p className="text-[11px] font-bold text-indigo-600 mt-1">
+                    {totalAdults} Adults • {totalChildren} Children
+                  </p>
+                </div>
+
+                <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm">
+                  <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Ticket Revenue</h3>
+                  <p className="text-3xl font-extrabold text-slate-900 tracking-tight">₹{totalTicketRevenue.toLocaleString('en-IN')}</p>
+                  <p className="text-xs font-medium text-slate-400 mt-2">Separate from Tour Packages</p>
+                </div>
+
+                <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm">
+                  <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Ticket Collected</h3>
+                  <p className="text-3xl font-extrabold text-emerald-600 tracking-tight">₹{totalTicketCollected.toLocaleString('en-IN')}</p>
+                  <p className="text-xs font-medium text-slate-400 mt-2">Total received from ticket bills</p>
+                </div>
+
+                <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm">
+                  <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Ticket Balance Due</h3>
+                  <p className="text-3xl font-extrabold text-orange-600 tracking-tight">₹{totalTicketDue.toLocaleString('en-IN')}</p>
+                  <p className="text-xs font-medium text-slate-400 mt-2">Pending ticket collections</p>
+                </div>
+              </div>
+
+              {/* Ticket Bills Table */}
+              <div className="rounded-2xl bg-white border border-slate-200 overflow-hidden shadow-sm">
+                <div className="p-5 border-b border-slate-200 flex flex-col gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <Ticket size={18} className="text-indigo-600" />
+                        Ticket Billing (Flight / Train / Bus)
+                      </h2>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Independent ticket invoicing — not linked to Tour Bookings, Tour Bills, or Customer Directory
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setShowTicketBillModal(true)}
+                      className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs sm:text-sm shadow-sm transition-colors flex items-center gap-2"
+                    >
+                      <Plus size={16} /> New Ticket Bill
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 items-center">
+                    <div className="relative">
+                      <input
+                        type="text"
+                        placeholder="Search name, phone, TKT no, PNR, route..."
+                        value={ticketSearch}
+                        onChange={e => setTicketSearch(e.target.value)}
+                        className="bg-white border border-slate-200 rounded-xl pl-9 pr-4 py-2 text-sm text-slate-900 focus:outline-none focus:border-indigo-500 w-72"
+                      />
+                      <Search size={15} className="absolute left-3 top-2.5 text-slate-400" />
+                    </div>
+
+                    <select value={ticketModeFilter} onChange={e => setTicketModeFilter(e.target.value)} className={filterSel}>
+                      <option value="all">All Modes</option>
+                      <option value="Flight">Flight</option>
+                      <option value="Train">Train</option>
+                      <option value="Bus">Bus</option>
+                    </select>
+
+                    <select value={ticketStatusFilter} onChange={e => setTicketStatusFilter(e.target.value)} className={filterSel}>
+                      <option value="all">All Status</option>
+                      <option value="PAID">Paid</option>
+                      <option value="PARTIALLY PAID">Partially Paid</option>
+                      <option value="PENDING">Pending</option>
+                    </select>
+
+                    <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-xl px-3 py-2">
+                      <span className="text-xs font-bold text-slate-400">FROM</span>
+                      <input type="date" value={ticketDateFrom} onChange={e => setTicketDateFrom(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1" />
+                      <span className="text-xs font-bold text-slate-400 border-l border-slate-200 ml-2 pl-2">TO</span>
+                      <input type="date" value={ticketDateTo} onChange={e => setTicketDateTo(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1" />
+                    </div>
+
+                    {(ticketSearch || ticketModeFilter !== 'all' || ticketStatusFilter !== 'all' || ticketDateFrom || ticketDateTo) && (
+                      <button
+                        onClick={() => {
+                          setTicketSearch('');
+                          setTicketModeFilter('all');
+                          setTicketStatusFilter('all');
+                          setTicketDateFrom('');
+                          setTicketDateTo('');
+                        }}
+                        className="px-3 py-2 text-xs font-bold text-red-500 bg-red-50 rounded-xl hover:bg-red-100"
+                      >
+                        ✕ Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  {loadingTicketBills ? (
+                    <div className="p-10 text-center text-slate-500">Loading ticket bills...</div>
+                  ) : ticketBills.length === 0 ? (
+                    <div className="p-12 text-center text-slate-500 space-y-2">
+                      <Ticket size={36} className="mx-auto text-slate-300" />
+                      <p className="font-semibold text-slate-700">No ticket bills created yet.</p>
+                      <p className="text-xs text-slate-400">Click &ldquo;New Ticket Bill&rdquo; to create a Flight, Train, or Bus invoice.</p>
+                    </div>
+                  ) : filteredTickets.length === 0 ? (
+                    <div className="p-10 text-center text-slate-500">No ticket bills match your filter.</div>
+                  ) : (
+                    <table className="w-full text-left text-sm">
+                      <thead className="bg-slate-50 text-slate-400 uppercase tracking-wider text-[11px] font-bold border-b border-slate-200">
+                        <tr>
+                          <th className="px-4 py-3.5">Bill Date &amp; No</th>
+                          <th className="px-4 py-3.5">Customer</th>
+                          <th className="px-4 py-3.5">Mode &amp; Journey</th>
+                          <th className="px-4 py-3.5">Passengers</th>
+                          <th className="px-4 py-3.5">Amounts</th>
+                          <th className="px-4 py-3.5">Status</th>
+                          <th className="px-4 py-3.5 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 text-slate-500">
+                        {filteredTickets.map(tb => {
+                          const t = parseFloat(tb.totalAmount) || 0;
+                          const p = parseFloat(tb.advancePaid) || 0;
+                          const status = tb.paymentStatus || (p === 0 ? 'PENDING' : (p >= t && t > 0 ? 'PAID' : 'PARTIALLY PAID'));
+                          const statusColor = status === 'PAID'
+                            ? 'text-emerald-700 bg-emerald-50'
+                            : status === 'PENDING'
+                              ? 'text-slate-600 bg-slate-100'
+                              : 'text-orange-700 bg-orange-50';
+
+                          const ModeIcon = tb.ticketType === 'Flight' ? Plane : tb.ticketType === 'Bus' ? Bus : Train;
+                          const modeBadge = tb.ticketType === 'Flight'
+                            ? 'bg-sky-50 text-sky-700 border-sky-200'
+                            : tb.ticketType === 'Bus'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-indigo-50 text-indigo-700 border-indigo-200';
+
+                          const routeStr = [tb.fromLocation, tb.toLocation].filter(Boolean).join(' → ') || 'Route N/A';
+
+                          return (
+                            <tr key={tb._id} className="hover:bg-slate-50 transition-colors">
+                              <td className="px-4 py-4 whitespace-nowrap">
+                                <div className="flex items-center gap-1.5 mb-1">
+                                  <Calendar size={13} className="text-indigo-600" />
+                                  <span className="font-bold text-slate-700 text-xs">{new Date(tb.billDate).toLocaleDateString()}</span>
+                                </div>
+                                <p className="text-xs font-bold text-slate-900">{tb.billNumber}</p>
+                              </td>
+
+                              <td className="px-4 py-4">
+                                <p className="text-slate-900 font-semibold mb-0.5">{tb.customerName}</p>
+                                <p className="text-xs text-slate-500">{tb.customerPhone}</p>
+                              </td>
+
+                              <td className="px-4 py-4">
+                                <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                                  <span className={`px-2 py-0.5 rounded-full border text-[11px] font-bold inline-flex items-center gap-1 ${modeBadge}`}>
+                                    <ModeIcon size={11} /> {tb.ticketType}
+                                  </span>
+                                  <span className="font-bold text-slate-800 text-xs">{routeStr}</span>
+                                </div>
+                                <p className="text-xs text-slate-500">
+                                  {tb.travelDate || 'Flexible'}
+                                  {tb.pnrNumber ? ` • PNR: ${tb.pnrNumber}` : ''}
+                                </p>
+                              </td>
+
+                              <td className="px-4 py-4">
+                                <p className="text-xs font-bold text-slate-800">
+                                  {tb.adultsCount || 0} {(tb.adultsCount || 0) === 1 ? 'Adult' : 'Adults'}
+                                  {(tb.childrenCount || 0) > 0 ? `, ${tb.childrenCount} ${tb.childrenCount === 1 ? 'Child' : 'Children'}` : ''}
+                                  {(tb.infantsCount || 0) > 0 ? `, ${tb.infantsCount} ${tb.infantsCount === 1 ? 'Infant' : 'Infants'}` : ''}
+                                </p>
+                                {tb.carrierName && <p className="text-[11px] text-slate-400 mt-0.5">{tb.carrierName}</p>}
+                              </td>
+
+                              <td className="px-4 py-4 whitespace-nowrap">
+                                <p className="font-bold text-slate-900 text-xs">Total: ₹{t.toLocaleString('en-IN')}</p>
+                                <p className="text-xs text-emerald-600">Paid: ₹{p.toLocaleString('en-IN')}</p>
+                                <p className="text-xs text-red-600 font-bold">Due: ₹{(tb.dueAmount || 0).toLocaleString('en-IN')}</p>
+                              </td>
+
+                              <td className="px-4 py-4 whitespace-nowrap">
+                                <span className={`px-2 py-1 rounded text-[10px] font-bold tracking-wider ${statusColor}`}>{status}</span>
+                              </td>
+
+                              <td className="px-4 py-4 text-right whitespace-nowrap">
+                                <div className="inline-flex items-center justify-end gap-1.5">
+                                  <button onClick={() => openTicketWhatsApp(tb)} title="Send via WhatsApp" className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 flex items-center justify-center transition-colors"><MessageCircle size={15} /></button>
+                                  <button onClick={() => openTicketEmail(tb)} title="Send via Email" className="w-8 h-8 rounded-lg bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 flex items-center justify-center transition-colors"><Mail size={15} /></button>
+                                  <button onClick={() => setEditingTicketBill({ _id: tb._id })} title="View / Edit Ticket Bill" className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 flex items-center justify-center transition-colors"><Eye size={15} /></button>
+                                  <button onClick={() => handleDeleteTicketBill(tb._id)} title="Delete Ticket Bill" className="w-8 h-8 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 flex items-center justify-center transition-colors"><Trash2 size={15} /></button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </main>
 
       {/* ── Package Form Modal ── */}
@@ -2401,6 +2774,35 @@ Thank you for choosing Bangalir Berano!`;
             fetchBookings();
             fetchCustomers();
           }}
+        />
+      )}
+
+      {/* ── Create Ticket Bill Modal (Completely Separate) ── */}
+      {showTicketBillModal && (
+        <TicketBillModal
+          onClose={() => setShowTicketBillModal(false)}
+          onSaved={(newTicketBill) => {
+            fetchTicketBills();
+            setActiveTab('ticket-bills');
+            setToastMessage(`Ticket Bill ${newTicketBill?.billNumber || ''} saved!`);
+            setTimeout(() => setToastMessage(null), 3500);
+          }}
+          onShareWhatsApp={openTicketWhatsApp}
+          onShareEmail={openTicketEmail}
+        />
+      )}
+
+      {/* ── View/Edit Ticket Bill Modal (Completely Separate) ── */}
+      {editingTicketBill && (
+        <TicketBillModal
+          existingTicketBillId={editingTicketBill._id}
+          initialMode="view"
+          onClose={() => setEditingTicketBill(null)}
+          onSaved={() => {
+            fetchTicketBills();
+          }}
+          onShareWhatsApp={openTicketWhatsApp}
+          onShareEmail={openTicketEmail}
         />
       )}
 
