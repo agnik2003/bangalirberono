@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { motion, useInView, AnimatePresence } from 'framer-motion';
 import { Send, CheckCircle, User, Phone, Mail, MapPin, Calendar, Users, ChevronDown } from 'lucide-react';
 import { BRAND, TRAVEL_TYPES, API } from '../data/constants';
+import DateInput from './DateInput';
 
 const INITIAL_STATE = {
   name: '', phone: '', email: '', destination: '',
@@ -283,14 +284,14 @@ export default function ContactForm() {
                         </label>
                         <div className="relative">
                           <Calendar size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#6b6560] pointer-events-none" />
-                          <input
+                          <DateInput
                             id="contact-date"
-                            type="date"
                             name="date"
                             value={form.date}
                             onChange={handleChange}
+                            placeholder="DD/MM/YYYY"
                             className="form-input !pl-11"
-                            style={{ colorScheme: 'dark' }}
+                            iconClassName="text-[#c9a96e] hover:text-white"
                           />
                         </div>
                       </div>

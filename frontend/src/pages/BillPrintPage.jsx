@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { Printer, FileText } from 'lucide-react';
 import { formatPaymentDetailsText } from '../utils/paymentUtils';
+import { formatDateDDMMYYYY, formatDisplayDate } from '../utils/dateUtils';
 
 
 
@@ -107,7 +108,7 @@ export default function BillPrintPage() {
             <div className="mt-2">
               <p className="text-xs text-slate-500 uppercase font-bold mb-1">Tour Package:</p>
               <p className="font-bold text-slate-900">{bill.packageName || 'N/A'}</p>
-              <p className="text-xs text-slate-700">Travel Date: {bill.travelDate || 'N/A'} | Pax: {bill.travellers}</p>
+              <p className="text-xs text-slate-700">Travel Date: {formatDisplayDate(bill.travelDate, 'N/A')} | Pax: {bill.travellers}</p>
             </div>
           </div>
           <div className="w-1/3 border border-slate-300 rounded-lg p-3 bg-slate-50 h-max">
@@ -117,7 +118,7 @@ export default function BillPrintPage() {
             </div>
             <div className="flex justify-between">
               <span className="text-xs font-bold text-slate-500">Date:</span>
-              <span className="text-xs font-bold text-slate-900">{new Date(bill.billDate).toLocaleDateString('en-IN')}</span>
+              <span className="text-xs font-bold text-slate-900">{formatDateDDMMYYYY(bill.billDate)}</span>
             </div>
           </div>
         </div>
@@ -211,7 +212,7 @@ export default function BillPrintPage() {
               <tbody className="text-slate-800 font-semibold divide-y divide-slate-100">
                 {bill.payments.map((p, i) => (
                   <tr key={i}>
-                    <td className="py-1 text-slate-700">{new Date(p.date).toLocaleDateString('en-IN')}</td>
+                    <td className="py-1 text-slate-700">{formatDateDDMMYYYY(p.date)}</td>
                     <td className="py-1 font-bold text-slate-900">{p.method}</td>
                     <td className="py-1 text-slate-600 font-normal">{formatPaymentDetailsText(p)}</td>
                     <td className="py-1 text-right font-bold text-emerald-600">₹{p.amount.toLocaleString('en-IN')}</td>

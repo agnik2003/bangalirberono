@@ -1,6 +1,8 @@
 import { API, BRAND, authFetch } from '../data/constants';
 import { useEffect, useState } from 'react';
 import { Search, Plus, Trash2, X, FileText, Loader2 } from 'lucide-react';
+import DateInput from '../components/DateInput';
+import { formatDateTimeDDMMYYYY, getTodayISODate } from '../utils/dateUtils';
 
 
 
@@ -121,7 +123,7 @@ export default function AdminAllCustomers() {
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = `customers_${new Date().toISOString().split('T')[0]}.csv`;
+    link.download = `customers_${getTodayISODate()}.csv`;
     link.click();
   };
 
@@ -189,9 +191,9 @@ export default function AdminAllCustomers() {
             </div>
             <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-xl px-2 py-1.5 shadow-sm">
               <span className="text-xs font-bold text-slate-400 px-1">FROM</span>
-              <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 w-28" />
+              <DateInput value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 w-32" />
               <span className="text-xs font-bold text-slate-400 px-1 border-l border-slate-200 ml-1 pl-2">TO</span>
-              <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 w-28" />
+              <DateInput value={dateTo} onChange={e => setDateTo(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 w-32" />
             </div>
             <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className={filterSel}>
               <option value="all">All Status</option>
@@ -279,7 +281,7 @@ export default function AdminAllCustomers() {
                             {c.interactions?.slice().reverse().map((int, i) => (
                               <div key={i} className="bg-slate-100 p-2 rounded border border-slate-200">
                                 <p className="font-bold text-slate-700">{int.type}</p>
-                                <p className="text-[10px] text-slate-400 mb-1">{new Date(int.date).toLocaleString()}</p>
+                                <p className="text-[10px] text-slate-400 mb-1">{formatDateTimeDDMMYYYY(int.date)}</p>
                                 <p className="text-slate-600 leading-relaxed">{int.details}</p>
                               </div>
                             ))}

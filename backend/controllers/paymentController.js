@@ -14,6 +14,7 @@ const updateBillPaymentStatus = async (billId) => {
   bill.advancePaid = totalPaid;
   bill.dueAmount = dueAmount;
   bill.paymentStatus = paymentStatus;
+  bill.billDate = new Date();
   await bill.save();
 };
 

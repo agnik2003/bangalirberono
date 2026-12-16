@@ -2,6 +2,7 @@ const Bill = require('../models/Bill');
 const InvoiceItem = require('../models/InvoiceItem');
 const Payment = require('../models/Payment');
 const { generateBillPDF } = require('../utils/pdfGenerator');
+const { resolveEffectiveBillDate } = require('../utils/dateUtils');
 const { trackCustomerInteraction } = require('./customerController');
 
 // Download Bill as PDF
@@ -13,7 +14,13 @@ exports.downloadBillPDF = async (req, res) => {
     const items = await InvoiceItem.find({ billId: billDoc._id });
     const payments = await Payment.find({ billId: billDoc._id }).sort({ date: -1 });
 
-    const billData = { ...billDoc.toObject(), items, payments };
+    const billObj = billDoc.toObject();
+    const billData = {
+      ...billObj,
+      billDate: resolveEffectiveBillDate(billObj.billDate, payments),
+      items,
+      payments,
+    };
     const pdfBuffer = await generateBillPDF(billData);
 
     const isDownload = req.query.download === 'true';
@@ -135,7 +142,7 @@ exports.createBill = async (req, res) => {
         billId: newBill._id,
         amount: advancePaid,
         method: req.body.paymentMethod || 'Cash',
-        date: new Date(),
+        date: req.body.paymentDate ? new Date(req.body.paymentDate) : new Date(),
         transactionId: req.body.transactionId || '',
         upiId: req.body.upiId || '',
         paymentApp: req.body.paymentApp || '',
@@ -167,8 +174,26 @@ exports.createBill = async (req, res) => {
 
 exports.getBills = async (req, res) => {
   try {
-    const bills = await Bill.find().sort({ billDate: -1 });
-    res.status(200).json({ success: true, data: bills });
+    const [bills, payments] = await Promise.all([
+      Bill.find().lean(),
+      Payment.find({}, 'billId date').lean(),
+    ]);
+
+    const paymentsByBill = new Map();
+    for (const p of payments) {
+      const key = String(p.billId);
+      if (!paymentsByBill.has(key)) paymentsByBill.set(key, []);
+      paymentsByBill.get(key).push(p);
+    }
+
+    const enriched = bills
+      .map(b => ({
+        ...b,
+        billDate: resolveEffectiveBillDate(b.billDate, paymentsByBill.get(String(b._id)) || []),
+      }))
+      .sort((a, b) => new Date(b.billDate) - new Date(a.billDate));
+
+    res.status(200).json({ success: true, data: enriched });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
   }
@@ -181,8 +206,17 @@ exports.getBillById = async (req, res) => {
 
     const items = await InvoiceItem.find({ billId: bill._id });
     const payments = await Payment.find({ billId: bill._id }).sort({ date: -1 });
+    const billObj = bill.toObject();
 
-    res.status(200).json({ success: true, data: { ...bill.toObject(), items, payments } });
+    res.status(200).json({
+      success: true,
+      data: {
+        ...billObj,
+        billDate: resolveEffectiveBillDate(billObj.billDate, payments),
+        items,
+        payments,
+      },
+    });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
   }
@@ -236,6 +270,7 @@ exports.updateBill = async (req, res) => {
 
     const updatedBill = await Bill.findByIdAndUpdate(req.params.id, {
       ...updateData,
+      billDate: req.body.billDate ? new Date(req.body.billDate) : new Date(),
       totalAmount: calculatedTotal,
       subtotal,
       discount,

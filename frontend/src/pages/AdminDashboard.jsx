@@ -10,6 +10,8 @@ import { BRAND, EXPERIENCES, API, authFetch, getGalleryImageUrl } from '../data/
 import BillModal from '../components/BillModal';
 import TicketBillModal from '../components/TicketBillModal';
 import BookingModal from '../components/BookingModal';
+import DateInput from '../components/DateInput';
+import { formatDateDDMMYYYY, formatDisplayDate, getTodayISODate, toLocalISODate } from '../utils/dateUtils';
 
 
 
@@ -77,8 +79,8 @@ function PackageFormModal({ pkg, categories = [], onClose, onSaved }) {
     status: pkg?.status || 'Upcoming',
     tag: pkg?.tag || '',
     date: pkg?.date || '',
-    startDate: pkg?.startDate ? new Date(pkg.startDate).toISOString().split('T')[0] : '',
-    endDate: pkg?.endDate ? new Date(pkg.endDate).toISOString().split('T')[0] : '',
+    startDate: pkg?.startDate ? toLocalISODate(pkg.startDate) : '',
+    endDate: pkg?.endDate ? toLocalISODate(pkg.endDate) : '',
     duration: pkg?.duration || '',
     description: pkg?.description || '',
     image: pkg?.image || '',
@@ -287,14 +289,14 @@ function PackageFormModal({ pkg, categories = [], onClose, onSaved }) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
               <div>
                 <Label>Start Date</Label>
-                <input type="date" value={form.startDate} onChange={e => {
+                <DateInput value={form.startDate} onChange={e => {
                   set('startDate', e.target.value);
                   updateDateString(e.target.value, form.endDate);
                 }} className={inp} />
               </div>
               <div>
                 <Label>End Date</Label>
-                <input type="date" value={form.endDate} onChange={e => {
+                <DateInput value={form.endDate} onChange={e => {
                   set('endDate', e.target.value);
                   updateDateString(form.startDate, e.target.value);
                 }} className={inp} />
@@ -484,6 +486,16 @@ function PackageFormModal({ pkg, categories = [], onClose, onSaved }) {
 // ─── Main Admin Dashboard ─────────────────────────────────────────────────────
 function getDaysUntilTrip(travelDateStr) {
   if (!travelDateStr || travelDateStr === 'TBA') return null;
+  const isoMatch = travelDateStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (isoMatch) {
+    const date = new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]));
+    if (!isNaN(date)) return Math.ceil((date - new Date()) / (1000 * 60 * 60 * 24));
+  }
+  const ddmmyyyyMatch = travelDateStr.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (ddmmyyyyMatch) {
+    const date = new Date(Number(ddmmyyyyMatch[3]), Number(ddmmyyyyMatch[2]) - 1, Number(ddmmyyyyMatch[1]));
+    if (!isNaN(date)) return Math.ceil((date - new Date()) / (1000 * 60 * 60 * 24));
+  }
   const match = travelDateStr.match(/(\d+).*?([a-zA-Z]+)\s+(\d{4})/);
   if (match) {
     const day = match[1];
@@ -659,7 +671,7 @@ Your booking with *Bangalir Berano* has been confirmed!
 *Invoice Details:*
 Bill No: ${bill.billNumber}
 Package: ${bill.packageName || 'Tour Package'}
-Travel Date: ${bill.travelDate || 'Flexible'}
+Travel Date: ${formatDisplayDate(bill.travelDate, 'Flexible')}
 Total Persons: ${bill.travellers || 1}
 
 *Payment Summary:*
@@ -729,7 +741,7 @@ Your *${tb.ticketType || 'Ticket'}* booking with *Bangalir Berano* is ready!
 Bill No: ${tb.billNumber}
 Mode: ${tb.ticketType || 'Train'} (${tb.tripMode || 'One Way'})
 Route: ${routeStr}
-Travel Date: ${tb.travelDate || 'Flexible'}${tb.tripMode === 'Round Trip' && tb.returnDate ? `\nReturn Date: ${tb.returnDate}` : ''}
+Travel Date: ${formatDisplayDate(tb.travelDate, 'Flexible')}${tb.tripMode === 'Round Trip' && tb.returnDate ? `\nReturn Date: ${formatDisplayDate(tb.returnDate, '')}` : ''}
 Passengers: ${paxStr}${tb.carrierName ? `\nCarrier: ${tb.carrierName}` : ''}${tb.pnrNumber ? `\nPNR: ${tb.pnrNumber}` : ''}
 
 *Payment Summary:*
@@ -861,7 +873,7 @@ Thank you for choosing Bangalir Berano!`;
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
-    link.setAttribute('download', `bangalir_berano_customers_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('download', `bangalir_berano_customers_${getTodayISODate()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1293,9 +1305,9 @@ Thank you for choosing Bangalir Berano!`;
       </div>
       <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-xl px-2 py-1">
         <span className="text-xs font-bold text-slate-400 px-1">FROM</span>
-        <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700" />
+        <DateInput value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 w-32" />
         <span className="text-xs font-bold text-slate-400 px-1 border-l border-slate-200 ml-1 pl-2">TO</span>
-        <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700" />
+        <DateInput value={dateTo} onChange={e => setDateTo(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 w-32" />
       </div>
       <select value={packageFilter} onChange={e => setPackageFilter(e.target.value)} className={filterSel}>
         <option value="all">All Packages</option>
@@ -1484,9 +1496,9 @@ Thank you for choosing Bangalir Berano!`;
                   </div>
                   <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-xl px-3 py-2">
                     <span className="text-xs font-bold text-slate-400">FROM</span>
-                    <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1" />
+                    <DateInput value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1 w-32" />
                     <span className="text-xs font-bold text-slate-400 border-l border-slate-200 ml-2 pl-2">TO</span>
-                    <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1" />
+                    <DateInput value={dateTo} onChange={e => setDateTo(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1 w-32" />
                   </div>
                   <select value={packageFilter} onChange={e => setPackageFilter(e.target.value)} className={filterSel}>
                     <option value="all">All Packages</option>
@@ -1514,7 +1526,7 @@ Thank you for choosing Bangalir Berano!`;
                           {filterData(enquiries).map(eq => (
                             <tr key={eq._id} className="hover:bg-slate-50 transition-colors">
                               <td className="px-6 py-5">
-                                <div className="flex items-center gap-2 mb-1"><Calendar size={13} className="text-indigo-600" /><span className="font-bold text-slate-700">{new Date(eq.createdAt).toLocaleDateString()}</span></div>
+                                <div className="flex items-center gap-2 mb-1"><Calendar size={13} className="text-indigo-600" /><span className="font-bold text-slate-700">{formatDateDDMMYYYY(eq.createdAt)}</span></div>
                               </td>
                               <td className="px-6 py-5">
                                 <p className="text-slate-900 font-semibold mb-1">{eq.name}</p>
@@ -1528,7 +1540,7 @@ Thank you for choosing Bangalir Berano!`;
                                 <p className="text-[12px] text-slate-600"><span className="font-bold text-slate-400 mr-1">Mode:</span> {eq.preferredTravel || 'N/A'}</p>
                               </td>
                               <td className="px-6 py-5">
-                                <p className="text-[12px] text-slate-600"><span className="font-bold text-slate-400 mr-1">Date:</span> <span className="font-bold">{eq.date || 'Flexible'}</span></p>
+                                <p className="text-[12px] text-slate-600"><span className="font-bold text-slate-400 mr-1">Date:</span> <span className="font-bold">{formatDisplayDate(eq.date, 'Flexible')}</span></p>
                                 <p className="text-[12px] text-slate-600"><span className="font-bold text-slate-400 mr-1">Pax:</span> {eq.travellers ? `${eq.travellers} Travellers` : 'TBD'}</p>
                               </td>
                               <td className="px-6 py-5"><div className="max-w-[140px] truncate text-[12px] text-slate-600" title={eq.message}>{eq.message || '-'}</div></td>
@@ -1572,9 +1584,9 @@ Thank you for choosing Bangalir Berano!`;
                   </div>
                   <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-xl px-3 py-2">
                     <span className="text-xs font-bold text-slate-400">FROM</span>
-                    <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1" />
+                    <DateInput value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1 w-32" />
                     <span className="text-xs font-bold text-slate-400 border-l border-slate-200 ml-2 pl-2">TO</span>
-                    <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1" />
+                    <DateInput value={dateTo} onChange={e => setDateTo(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1 w-32" />
                   </div>
                   <select value={packageFilter} onChange={e => setPackageFilter(e.target.value)} className={filterSel}>
                     <option value="all">All Packages</option>
@@ -1601,7 +1613,7 @@ Thank you for choosing Bangalir Berano!`;
                           {filterData(bookings).map(bk => (
                             <tr key={bk._id} className="hover:bg-slate-50 transition-colors">
                               <td className="px-6 py-5">
-                                <div className="flex items-center gap-2 mb-1"><Calendar size={13} className="text-indigo-600" /><span className="font-bold text-slate-700">{new Date(bk.createdAt).toLocaleDateString()}</span></div>
+                                <div className="flex items-center gap-2 mb-1"><Calendar size={13} className="text-indigo-600" /><span className="font-bold text-slate-700">{formatDateDDMMYYYY(bk.createdAt)}</span></div>
                               </td>
                               <td className="px-6 py-5">
                                 <p className="text-slate-900 font-semibold mb-1">{bk.name}</p>
@@ -1614,7 +1626,7 @@ Thank you for choosing Bangalir Berano!`;
                                 <p className="text-[12px] text-slate-600"><span className="font-bold text-slate-400 mr-1">Mode:</span> {bk.preferredTravel || 'N/A'}</p>
                               </td>
                               <td className="px-6 py-5">
-                                <p className="text-[12px] text-slate-600"><span className="font-bold text-slate-400 mr-1">Date:</span> <span className="font-bold">{bk.date || 'Flexible'}</span></p>
+                                <p className="text-[12px] text-slate-600"><span className="font-bold text-slate-400 mr-1">Date:</span> <span className="font-bold">{formatDisplayDate(bk.date, 'Flexible')}</span></p>
                                 <p className="text-[12px] text-slate-600"><span className="font-bold text-slate-400 mr-1">Pax:</span> {bk.travellers ? `${bk.travellers} Travellers` : 'TBD'}</p>
                               </td>
                               <td className="px-6 py-5">
@@ -1692,9 +1704,9 @@ Thank you for choosing Bangalir Berano!`;
                   </div>
                   <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-xl px-3 py-2">
                     <span className="text-xs font-bold text-slate-400">FROM</span>
-                    <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1" />
+                    <DateInput value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1 w-32" />
                     <span className="text-xs font-bold text-slate-400 border-l border-slate-200 ml-2 pl-2">TO</span>
-                    <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1" />
+                    <DateInput value={dateTo} onChange={e => setDateTo(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1 w-32" />
                   </div>
                   <select value={packageFilter} onChange={e => setPackageFilter(e.target.value)} className={filterSel}>
                     <option value="all">All Packages</option>
@@ -1731,7 +1743,7 @@ Thank you for choosing Bangalir Berano!`;
                               return (
                                 <tr key={bl._id} className="hover:bg-slate-50 transition-colors">
                                   <td className="px-4 py-4 whitespace-nowrap">
-                                    <div className="flex items-center gap-1.5 mb-1"><Calendar size={13} className="text-indigo-600" /><span className="font-bold text-slate-700 text-xs">{new Date(bl.billDate).toLocaleDateString()}</span></div>
+                                    <div className="flex items-center gap-1.5 mb-1"><Calendar size={13} className="text-indigo-600" /><span className="font-bold text-slate-700 text-xs">{formatDateDDMMYYYY(bl.billDate)}</span></div>
                                     <p className="text-xs text-slate-900 font-bold">{bl.billNumber}</p>
                                   </td>
                                   <td className="px-4 py-4">
@@ -1740,7 +1752,7 @@ Thank you for choosing Bangalir Berano!`;
                                   </td>
                                   <td className="px-4 py-4">
                                     <div className="mb-1"><span className="inline-block px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-600 text-[11px] font-bold">{bl.packageName || 'N/A'}</span></div>
-                                    <p className="text-xs text-slate-500">{bl.travelDate}</p>
+                                    <p className="text-xs text-slate-500">{formatDisplayDate(bl.travelDate, 'Flexible')}</p>
                                   </td>
                                   <td className="px-4 py-4 whitespace-nowrap">
                                     <p className="font-bold text-slate-900 text-xs">Total: ₹{bl.totalAmount}</p>
@@ -1851,7 +1863,7 @@ Thank you for choosing Bangalir Berano!`;
                                           <div key={idx} className="bg-white border border-slate-100 p-2 rounded shadow-sm">
                                             <p className="font-bold text-slate-800 flex justify-between">
                                               <span>{i.type}</span>
-                                              <span className="text-[10px] text-slate-400 font-normal">{new Date(i.date).toLocaleDateString()}</span>
+                                              <span className="text-[10px] text-slate-400 font-normal">{formatDateDDMMYYYY(i.date)}</span>
                                             </p>
                                             <p className="text-slate-500 truncate whitespace-normal leading-snug mt-1">{i.details}</p>
                                           </div>
@@ -2119,7 +2131,7 @@ Thank you for choosing Bangalir Berano!`;
                     <li key={cat._id} className="flex items-center justify-between p-4 hover:bg-slate-50 transition-colors">
                       <div>
                         <p className="text-slate-900 font-semibold">{cat.name}</p>
-                        <p className="text-[11px] text-slate-400 mt-0.5">Added: {new Date(cat.createdAt).toLocaleDateString()}</p>
+                        <p className="text-[11px] text-slate-400 mt-0.5">Added: {formatDateDDMMYYYY(cat.createdAt)}</p>
                       </div>
                       <button
                         onClick={() => handleDeleteCategory(cat._id)}
@@ -2410,9 +2422,9 @@ Thank you for choosing Bangalir Berano!`;
               </div>
               <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-xl px-3 py-2 shadow-sm">
                 <span className="text-xs font-bold text-slate-400">FROM</span>
-                <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1" />
+                <DateInput value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1 w-32" />
                 <span className="text-xs font-bold text-slate-400 border-l border-slate-200 ml-2 pl-2">TO</span>
-                <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1" />
+                <DateInput value={dateTo} onChange={e => setDateTo(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1 w-32" />
               </div>
               <select value={packageFilter} onChange={e => setPackageFilter(e.target.value)} className={filterSel + " shadow-sm"}>
                 <option value="all">All Packages</option>
@@ -2444,7 +2456,7 @@ Thank you for choosing Bangalir Berano!`;
                           </div>
                           <div>
                             <p className="text-slate-900 font-bold text-base">{bl.customerName} <span className="text-slate-500 font-normal text-sm ml-2">{bl.customerPhone}</span></p>
-                            <p className="text-sm font-semibold text-indigo-600 mt-1">{bl.packageName || 'General Tour'} • {bl.travelDate}</p>
+                            <p className="text-sm font-semibold text-indigo-600 mt-1">{bl.packageName || 'General Tour'} • {formatDisplayDate(bl.travelDate, 'Flexible')}</p>
                             <div className="flex gap-4 mt-2 text-xs">
                               <span className="font-bold">Total: ₹{bl.totalAmount}</span>
                               <span className="text-emerald-600 font-bold">Paid: ₹{bl.advancePaid}</span>
@@ -2591,9 +2603,9 @@ Thank you for choosing Bangalir Berano!`;
 
                     <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-xl px-3 py-2">
                       <span className="text-xs font-bold text-slate-400">FROM</span>
-                      <input type="date" value={ticketDateFrom} onChange={e => setTicketDateFrom(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1" />
+                      <DateInput value={ticketDateFrom} onChange={e => setTicketDateFrom(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1 w-32" />
                       <span className="text-xs font-bold text-slate-400 border-l border-slate-200 ml-2 pl-2">TO</span>
-                      <input type="date" value={ticketDateTo} onChange={e => setTicketDateTo(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1" />
+                      <DateInput value={ticketDateTo} onChange={e => setTicketDateTo(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1 w-32" />
                     </div>
 
                     {(ticketSearch || ticketModeFilter !== 'all' || ticketStatusFilter !== 'all' || ticketDateFrom || ticketDateTo) && (
@@ -2662,7 +2674,7 @@ Thank you for choosing Bangalir Berano!`;
                               <td className="px-4 py-4 whitespace-nowrap">
                                 <div className="flex items-center gap-1.5 mb-1">
                                   <Calendar size={13} className="text-indigo-600" />
-                                  <span className="font-bold text-slate-700 text-xs">{new Date(tb.billDate).toLocaleDateString()}</span>
+                                  <span className="font-bold text-slate-700 text-xs">{formatDateDDMMYYYY(tb.billDate)}</span>
                                 </div>
                                 <p className="text-xs font-bold text-slate-900">{tb.billNumber}</p>
                               </td>
@@ -2680,7 +2692,7 @@ Thank you for choosing Bangalir Berano!`;
                                   <span className="font-bold text-slate-800 text-xs">{routeStr}</span>
                                 </div>
                                 <p className="text-xs text-slate-500">
-                                  {tb.travelDate || 'Flexible'}
+                                  {formatDisplayDate(tb.travelDate, 'Flexible')}
                                   {tb.pnrNumber ? ` • PNR: ${tb.pnrNumber}` : ''}
                                 </p>
                               </td>

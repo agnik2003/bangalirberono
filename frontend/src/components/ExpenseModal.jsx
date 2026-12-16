@@ -1,6 +1,8 @@
 import { API } from '../data/constants';
 import { useState, useEffect } from 'react';
 import { X, Loader2, AlertCircle } from 'lucide-react';
+import DateInput from './DateInput';
+import { getTodayISODate, toLocalISODate } from '../utils/dateUtils';
 
 
 
@@ -15,7 +17,7 @@ export default function ExpenseModal({ existingExpense, onClose, onSaved }) {
     title: '',
     category: 'Other',
     amount: '',
-    date: new Date().toISOString().split('T')[0],
+    date: getTodayISODate(),
     method: 'UPI',
     notes: ''
   });
@@ -28,7 +30,7 @@ export default function ExpenseModal({ existingExpense, onClose, onSaved }) {
         title: existingExpense.title || '',
         category: existingExpense.category || 'Other',
         amount: existingExpense.amount || '',
-        date: new Date(existingExpense.date || new Date()).toISOString().split('T')[0],
+        date: toLocalISODate(existingExpense.date || new Date()),
         method: existingExpense.method || 'UPI',
         notes: existingExpense.notes || ''
       });
@@ -95,7 +97,7 @@ export default function ExpenseModal({ existingExpense, onClose, onSaved }) {
             </div>
             <div>
               <Label>Date</Label>
-              <input type="date" name="date" value={form.date} onChange={handleChange} className={inp} />
+              <DateInput name="date" value={form.date} onChange={handleChange} className={inp} />
             </div>
           </div>
 

@@ -7,6 +7,8 @@ import {
   Filter, RotateCcw, Building2, Smartphone, Wallet
 } from 'lucide-react';
 import { getPaymentMethodBadgeClass } from '../utils/paymentUtils';
+import DateInput from './DateInput';
+import { formatDateDDMMYYYY, formatDisplayDate, getTodayISODate, toLocalISODate } from '../utils/dateUtils';
 
 const inp = "w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:border-indigo-500 focus:bg-white focus:ring-3 focus:ring-indigo-500/10 placeholder-slate-400 transition-all";
 const Label = ({ children, required }) => (
@@ -65,7 +67,7 @@ export default function BillModal({
     // Payment fields
     advancePaid: 0,
     paymentMethod: 'UPI',
-    paymentDate: new Date().toISOString().split('T')[0],
+    paymentDate: getTodayISODate(),
     transactionId: '',
     upiId: '',
     paymentApp: 'Google Pay',
@@ -91,7 +93,7 @@ export default function BillModal({
   const defaultPaymentForm = {
     amount: '',
     method: 'UPI',
-    date: new Date().toISOString().split('T')[0],
+    date: getTodayISODate(),
     transactionId: '',
     upiId: '',
     paymentApp: 'Google Pay',
@@ -322,7 +324,7 @@ export default function BillModal({
           tax: data.data.tax || 0,
           advancePaid: data.data.advancePaid || 0,
           paymentMethod: 'UPI',
-          paymentDate: new Date().toISOString().split('T')[0],
+          paymentDate: getTodayISODate(),
           transactionId: '',
           upiId: '',
           paymentApp: 'Google Pay',
@@ -499,7 +501,7 @@ export default function BillModal({
         billId: existingBillForThisTour._id,
         amount: payAmount,
         method: form.paymentMethod || 'UPI',
-        date: form.paymentDate || new Date().toISOString().split('T')[0],
+        date: form.paymentDate || getTodayISODate(),
         transactionId: form.transactionId || '',
         upiId: form.upiId || '',
         paymentApp: form.paymentApp || '',
@@ -650,7 +652,7 @@ export default function BillModal({
       setPaymentForm({
         amount: payment.amount ?? '',
         method: payment.method || 'UPI',
-        date: payment.date ? new Date(payment.date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+        date: payment.date ? toLocalISODate(payment.date) : getTodayISODate(),
         transactionId: payment.transactionId || '',
         upiId: payment.upiId || '',
         paymentApp: payment.paymentApp || 'Google Pay',
@@ -667,7 +669,7 @@ export default function BillModal({
       setPaymentForm({
         ...defaultPaymentForm,
         amount: bill?.dueAmount > 0 ? bill.dueAmount : '',
-        date: new Date().toISOString().split('T')[0]
+        date: getTodayISODate()
       });
     }
     setShowPaymentForm(true);
@@ -1373,8 +1375,7 @@ export default function BillModal({
 
                               <div>
                                 <Label>Date</Label>
-                                <input
-                                  type="date"
+                                <DateInput
                                   name="paymentDate"
                                   value={form.paymentDate}
                                   onChange={handleFormChange}
@@ -1657,7 +1658,7 @@ export default function BillModal({
                       <div>
                         <h2 className="text-lg font-bold text-slate-900 tracking-tight leading-tight">INVOICE #{bill.billNumber}</h2>
                         <p className="text-xs text-slate-500 font-medium">
-                          Issued on {new Date(bill.billDate).toLocaleDateString('en-IN')}
+                          Issued on {formatDateDDMMYYYY(bill.billDate)}
                         </p>
                       </div>
                     </div>
@@ -1683,7 +1684,7 @@ export default function BillModal({
                         <div>
                           <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Tour Package</p>
                           <p className="font-bold text-base text-slate-900">{bill.packageName || 'Custom Tour'}</p>
-                          <p className="text-xs font-medium text-slate-500 mt-0.5">Date: {bill.travelDate || 'Flexible'}</p>
+                          <p className="text-xs font-medium text-slate-500 mt-0.5">Date: {formatDisplayDate(bill.travelDate, 'Flexible')}</p>
                           <p className="text-xs text-slate-400">{bill.travellers || 1} Travellers</p>
                         </div>
                         <div className="sm:text-right">
@@ -1823,8 +1824,7 @@ export default function BillModal({
                               </div>
                               <div>
                                 <Label required>Date</Label>
-                                <input
-                                  type="date"
+                                <DateInput
                                   value={paymentForm.date}
                                   onChange={e => setPaymentForm({ ...paymentForm, date: e.target.value })}
                                   className={inp}
@@ -1919,7 +1919,7 @@ export default function BillModal({
                               <tbody className="divide-y divide-slate-100 text-slate-700">
                                 {bill.payments.map((p, i) => (
                                   <tr key={i} className="hover:bg-slate-50 transition-colors">
-                                    <td className="py-2.5 text-slate-600">{new Date(p.date).toLocaleDateString('en-IN')}</td>
+                                    <td className="py-2.5 text-slate-600">{formatDateDDMMYYYY(p.date)}</td>
                                     <td className="py-2.5">
                                       <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${getPaymentMethodBadgeClass(p.method)}`}>
                                         {p.method}

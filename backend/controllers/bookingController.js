@@ -47,7 +47,8 @@ exports.updateBooking = async (req, res) => {
         customerAddress: booking.location || '',
         packageName: booking.destination,
         travelDate: booking.date,
-        travellers: booking.travellers
+        travellers: booking.travellers,
+        billDate: new Date()
       }
     );
 

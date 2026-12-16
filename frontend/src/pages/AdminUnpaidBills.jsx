@@ -1,6 +1,8 @@
 import { API, BRAND, authFetch } from '../data/constants';
 import { useEffect, useState } from 'react';
 import { Calendar, FileText, Search, Loader2 } from 'lucide-react';
+import DateInput from '../components/DateInput';
+import { formatDateDDMMYYYY, formatDisplayDate } from '../utils/dateUtils';
 
 export default function AdminUnpaidBills() {
   const [bills, setBills] = useState([]);
@@ -82,7 +84,7 @@ Your booking with *Bangalir Berano* has been confirmed!
 *Invoice Details:*
 Bill No: ${bill.billNumber}
 Package: ${bill.packageName || 'Tour Package'}
-Travel Date: ${bill.travelDate || 'Flexible'}
+Travel Date: ${formatDisplayDate(bill.travelDate, 'Flexible')}
 
 *Payment Summary:*
 Total: ₹${t.toLocaleString('en-IN')}
@@ -152,9 +154,9 @@ Thank you!`;
             </div>
             <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-xl px-3 py-2 shadow-sm">
               <span className="text-xs font-bold text-slate-400">FROM</span>
-              <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1" />
+              <DateInput value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1 w-28" />
               <span className="text-xs font-bold text-slate-400 border-l border-slate-200 ml-2 pl-2">TO</span>
-              <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1" />
+              <DateInput value={dateTo} onChange={e => setDateTo(e.target.value)} className="text-sm bg-transparent border-none focus:outline-none text-slate-700 ml-1 w-28" />
             </div>
             <select value={packageFilter} onChange={e => setPackageFilter(e.target.value)} className={filterSel}>
               <option value="all">All Packages</option>
@@ -200,7 +202,7 @@ Thank you!`;
                     return (
                       <tr key={bl._id} className="hover:bg-slate-50 transition-colors">
                         <td className="px-6 py-5">
-                          <span className="flex items-center gap-2 mb-1"><Calendar size={13} className="text-indigo-600" />{new Date(bl.billDate).toLocaleDateString()}</span>
+                          <span className="flex items-center gap-2 mb-1"><Calendar size={13} className="text-indigo-600" />{formatDateDDMMYYYY(bl.billDate)}</span>
                           <p className="text-xs font-bold text-slate-900">{bl.billNumber}</p>
                         </td>
                         <td className="px-6 py-5">
@@ -209,7 +211,7 @@ Thank you!`;
                         </td>
                         <td className="px-6 py-5">
                           <span className="px-3 py-1 rounded-full bg-indigo-50 text-indigo-600 text-[11px] font-bold inline-block mb-1 truncate max-w-[200px]">{bl.packageName || 'N/A'}</span>
-                          <p className="mt-1 text-xs">{bl.travelDate}</p>
+                          <p className="mt-1 text-xs">{formatDisplayDate(bl.travelDate, 'Flexible')}</p>
                         </td>
                         <td className="px-6 py-5">
                           <p className="font-bold text-slate-900">Total: ₹{bl.totalAmount}</p>

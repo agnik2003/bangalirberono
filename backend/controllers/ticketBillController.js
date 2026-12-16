@@ -1,5 +1,6 @@
 const TicketBill = require('../models/TicketBill');
 const { generateTicketBillPDF } = require('../utils/pdfGenerator');
+const { resolveEffectiveBillDate } = require('../utils/dateUtils');
 
 function normalizeTicketItemsAndTotals(payload) {
   const pricingMode = payload.pricingMode === 'per_head' ? 'per_head' : 'total';
@@ -85,6 +86,7 @@ function recalculatePaymentFields(ticketBill) {
   ticketBill.advancePaid = totalPaid;
   ticketBill.dueAmount = dueAmount;
   ticketBill.paymentStatus = paymentStatus;
+  ticketBill.billDate = new Date();
 }
 
 exports.createTicketBill = async (req, res) => {
@@ -171,8 +173,14 @@ exports.createTicketBill = async (req, res) => {
 
 exports.getTicketBills = async (req, res) => {
   try {
-    const bills = await TicketBill.find().sort({ billDate: -1, createdAt: -1 });
-    res.status(200).json({ success: true, data: bills });
+    const bills = await TicketBill.find().lean();
+    const enriched = bills
+      .map(b => ({
+        ...b,
+        billDate: resolveEffectiveBillDate(b.billDate, b.payments),
+      }))
+      .sort((a, b) => new Date(b.billDate) - new Date(a.billDate));
+    res.status(200).json({ success: true, data: enriched });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
   }
@@ -180,9 +188,12 @@ exports.getTicketBills = async (req, res) => {
 
 exports.getTicketBillById = async (req, res) => {
   try {
-    const bill = await TicketBill.findById(req.params.id);
+    const bill = await TicketBill.findById(req.params.id).lean();
     if (!bill) return res.status(404).json({ success: false, message: 'Ticket bill not found' });
-    res.status(200).json({ success: true, data: bill });
+    res.status(200).json({
+      success: true,
+      data: { ...bill, billDate: resolveEffectiveBillDate(bill.billDate, bill.payments) },
+    });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
   }
@@ -213,9 +224,7 @@ exports.updateTicketBill = async (req, res) => {
         current[f] = typeof req.body[f] === 'string' ? req.body[f].trim() : req.body[f];
       }
     }
-    if (req.body.billDate) {
-      current.billDate = new Date(req.body.billDate);
-    }
+    current.billDate = req.body.billDate ? new Date(req.body.billDate) : new Date();
 
     Object.assign(current, calc);
     recalculatePaymentFields(current);
@@ -334,7 +343,10 @@ exports.downloadTicketBillPDF = async (req, res) => {
     const bill = await TicketBill.findById(req.params.id).lean();
     if (!bill) return res.status(404).json({ success: false, error: 'Ticket bill not found' });
 
-    const pdfBuffer = await generateTicketBillPDF(bill);
+    const pdfBuffer = await generateTicketBillPDF({
+      ...bill,
+      billDate: resolveEffectiveBillDate(bill.billDate, bill.payments),
+    });
     const isDownload = req.query.download === 'true';
     const disposition = isDownload ? 'attachment' : 'inline';
 

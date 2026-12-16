@@ -1,5 +1,6 @@
 const nodemailer = require('nodemailer');
 const { generateBillPDF, generateWithPDFKit, generateTicketWithPDFKit, generateTicketBillPDF, formatTicketPassengers } = require('../utils/pdfGenerator');
+const { formatDateDDMMYYYY, formatDisplayDate, resolveEffectiveBillDate } = require('../utils/dateUtils');
 const Bill = require('../models/Bill');
 const TicketBill = require('../models/TicketBill');
 const InvoiceItem = require('../models/InvoiceItem');
@@ -86,7 +87,12 @@ exports.sendBillEmail = async (req, res) => {
           Payment.find({ billId }).sort({ date: -1 }).lean(),
         ]);
         if (billDoc) {
-          fullBillData = { ...billDoc, items, payments };
+          fullBillData = {
+            ...billDoc,
+            billDate: resolveEffectiveBillDate(billDoc.billDate, payments),
+            items,
+            payments,
+          };
         }
       } catch (dbErr) {
         console.warn('Bill lookup fallback for email:', dbErr.message);
@@ -122,7 +128,7 @@ exports.sendBillEmail = async (req, res) => {
       <div style="display:inline-block;border:2px solid #1e1b4b;padding:6px 24px;border-radius:4px;">
         <span style="font-size:14px;font-weight:bold;letter-spacing:3px;color:#1e1b4b;">INVOICE</span>
       </div>
-      <p style="color:#64748b;font-size:13px;margin:12px 0 0;">Bill No: <strong style="color:#1e1b4b;">${fullBillData.billNumber}</strong> &nbsp;|&nbsp; Date: <strong>${new Date(fullBillData.billDate).toLocaleDateString('en-IN')}</strong></p>
+      <p style="color:#64748b;font-size:13px;margin:12px 0 0;">Bill No: <strong style="color:#1e1b4b;">${fullBillData.billNumber}</strong> &nbsp;|&nbsp; Date: <strong>${formatDateDDMMYYYY(resolveEffectiveBillDate(fullBillData.billDate, fullBillData.payments))}</strong></p>
     </div>
 
     <!-- Customer Info -->
@@ -138,7 +144,7 @@ exports.sendBillEmail = async (req, res) => {
           <td style="padding:8px 0;vertical-align:top;text-align:right;">
             <p style="margin:0;font-size:11px;color:#94a3b8;text-transform:uppercase;font-weight:bold;letter-spacing:1px;">TOUR PACKAGE</p>
             <p style="margin:6px 0 2px;font-size:14px;font-weight:bold;color:#3730a3;">${fullBillData.packageName || 'N/A'}</p>
-            <p style="margin:0;font-size:13px;color:#475569;">Travel: ${fullBillData.travelDate || 'Flexible'}</p>
+            <p style="margin:0;font-size:13px;color:#475569;">Travel: ${formatDisplayDate(fullBillData.travelDate, 'Flexible')}</p>
             <p style="margin:0;font-size:13px;color:#475569;">Pax: ${fullBillData.travellers || 1}</p>
           </td>
         </tr>
@@ -324,7 +330,12 @@ exports.sendTicketBillEmail = async (req, res) => {
     if (billId) {
       try {
         const doc = await TicketBill.findById(billId).lean();
-        if (doc) fullTicketData = doc;
+        if (doc) {
+          fullTicketData = {
+            ...doc,
+            billDate: resolveEffectiveBillDate(doc.billDate, doc.payments),
+          };
+        }
       } catch (dbErr) {
         console.warn('Ticket bill lookup fallback for email:', dbErr.message);
       }
@@ -358,7 +369,7 @@ exports.sendTicketBillEmail = async (req, res) => {
       <div style="display:inline-block;border:2px solid #1e1b4b;padding:6px 24px;border-radius:4px;">
         <span style="font-size:14px;font-weight:bold;letter-spacing:3px;color:#1e1b4b;">TICKET INVOICE</span>
       </div>
-      <p style="color:#64748b;font-size:13px;margin:12px 0 0;">Bill No: <strong style="color:#1e1b4b;">${fullTicketData.billNumber}</strong> &nbsp;|&nbsp; Date: <strong>${new Date(fullTicketData.billDate).toLocaleDateString('en-IN')}</strong></p>
+      <p style="color:#64748b;font-size:13px;margin:12px 0 0;">Bill No: <strong style="color:#1e1b4b;">${fullTicketData.billNumber}</strong> &nbsp;|&nbsp; Date: <strong>${formatDateDDMMYYYY(resolveEffectiveBillDate(fullTicketData.billDate, fullTicketData.payments))}</strong></p>
     </div>
 
     <div style="padding:20px 32px;">
@@ -373,7 +384,7 @@ exports.sendTicketBillEmail = async (req, res) => {
           <td style="padding:8px 0;vertical-align:top;text-align:right;">
             <p style="margin:0;font-size:11px;color:#94a3b8;text-transform:uppercase;font-weight:bold;letter-spacing:1px;">TICKET DETAILS (${fullTicketData.ticketType || 'Train'})</p>
             <p style="margin:6px 0 2px;font-size:14px;font-weight:bold;color:#3730a3;">${routeStr}</p>
-            <p style="margin:0;font-size:13px;color:#475569;">Travel: ${fullTicketData.travelDate || 'Flexible'}</p>
+            <p style="margin:0;font-size:13px;color:#475569;">Travel: ${formatDisplayDate(fullTicketData.travelDate, 'Flexible')}</p>
             <p style="margin:0;font-size:13px;color:#475569;">Passengers: ${paxStr}</p>
             ${fullTicketData.pnrNumber ? `<p style="margin:2px 0 0;font-size:12px;color:#475569;">PNR: <strong>${fullTicketData.pnrNumber}</strong></p>` : ''}
           </td>

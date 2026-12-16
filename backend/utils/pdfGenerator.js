@@ -2,6 +2,7 @@ const puppeteer = require('puppeteer');
 const PDFDocument = require('pdfkit');
 const path = require('path');
 const fs = require('fs');
+const { formatDateDDMMYYYY, formatDisplayDate, resolveEffectiveBillDate } = require('./dateUtils');
 
 let logoBase64 = '';
 const logoPath = path.join(__dirname, '../assets/logo.png');
@@ -98,7 +99,7 @@ function buildInvoiceHTML(bill) {
         <tbody style="color: #1e293b; font-weight: 600;">
           ${payments.map(pay => `
             <tr style="border-bottom: 1px solid #f1f5f9;">
-              <td style="padding: 5px 0; color: #334155;">${pay.date ? new Date(pay.date).toLocaleDateString('en-IN') : '-'}</td>
+              <td style="padding: 5px 0; color: #334155;">${pay.date ? formatDateDDMMYYYY(pay.date) : '-'}</td>
               <td style="padding: 5px 0; font-weight: 700; color: #0f172a;">${pay.method || 'Cash'}</td>
               <td style="padding: 5px 0; color: #475569; font-weight: 400;">${formatPaymentDetailsText(pay)}</td>
               <td style="padding: 5px 0; text-align: right; font-weight: 700; color: #059669;">₹${(parseFloat(pay.amount) || 0).toLocaleString('en-IN')}</td>
@@ -178,7 +179,7 @@ function buildInvoiceHTML(bill) {
         <div style="margin-top: 8px;">
           <p style="font-size: 12px; color: #64748b; text-transform: uppercase; font-weight: 700; margin: 0 0 4px 0;">Tour Package:</p>
           <p style="font-weight: 700; color: #0f172a; margin: 0;">${bill.packageName || 'N/A'}</p>
-          <p style="font-size: 12px; color: #334155; margin: 2px 0 0 0;">Travel Date: ${bill.travelDate || 'Flexible'} | Pax: ${bill.travellers || 1}</p>
+          <p style="font-size: 12px; color: #334155; margin: 2px 0 0 0;">Travel Date: ${formatDisplayDate(bill.travelDate, 'Flexible')} | Pax: ${bill.travellers || 1}</p>
         </div>
       </div>
       <div style="width: 33.333%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; background: #f8fafc; height: fit-content; box-sizing: border-box;">
@@ -188,7 +189,7 @@ function buildInvoiceHTML(bill) {
         </div>
         <div style="display: flex; justify-content: space-between;">
           <span style="font-size: 12px; font-weight: 700; color: #64748b;">Date:</span>
-          <span style="font-size: 12px; font-weight: 700; color: #0f172a;">${bill.billDate ? new Date(bill.billDate).toLocaleDateString('en-IN') : new Date().toLocaleDateString('en-IN')}</span>
+          <span style="font-size: 12px; font-weight: 700; color: #0f172a;">${formatDateDDMMYYYY(resolveEffectiveBillDate(bill.billDate, payments))}</span>
         </div>
       </div>
     </div>
@@ -344,7 +345,7 @@ function generateWithPDFKit(bill) {
       curY += 12;
       doc.fontSize(9.5).font('Helvetica-Bold').fillColor('#0f172a').text(bill.packageName || 'Tour Package', 36, curY);
       curY += 12;
-      doc.fontSize(8.5).font('Helvetica').fillColor('#475569').text(`Travel Date: ${bill.travelDate || 'Flexible'} | Pax: ${bill.travellers || 1}`, 36, curY);
+      doc.fontSize(8.5).font('Helvetica').fillColor('#475569').text(`Travel Date: ${formatDisplayDate(bill.travelDate, 'Flexible')} | Pax: ${bill.travellers || 1}`, 36, curY);
 
       // Right: Invoice No & Date Box
       doc.roundedRect(380, 140, 179, 44, 6).fillAndStroke('#f8fafc', '#cbd5e1');
@@ -352,7 +353,8 @@ function generateWithPDFKit(bill) {
       doc.fillColor('#312e81').text(bill.billNumber || 'BB-0000', 440, 148, { align: 'right', width: 110 });
       doc.moveTo(390, 162).lineTo(549, 162).strokeColor('#e2e8f0').lineWidth(0.8).stroke();
       doc.fillColor('#64748b').text('Date:', 390, 168);
-      doc.fillColor('#0f172a').text(bill.billDate ? new Date(bill.billDate).toLocaleDateString('en-IN') : new Date().toLocaleDateString('en-IN'), 440, 168, { align: 'right', width: 110 });
+      const payments = Array.isArray(bill.payments) ? bill.payments : [];
+      doc.fillColor('#0f172a').text(formatDateDDMMYYYY(resolveEffectiveBillDate(bill.billDate, payments)), 440, 168, { align: 'right', width: 110 });
 
       // ── Items Table ──
       const tableTop = Math.max(curY + 20, 213);
@@ -464,7 +466,6 @@ function generateWithPDFKit(bill) {
       sY += 24;
 
       // ── Payment History ──
-      const payments = Array.isArray(bill.payments) ? bill.payments : [];
       let nextSectionY = Math.max(sY, tableTop + tableHeight + 110);
 
       if (payments.length > 0) {
@@ -485,7 +486,7 @@ function generateWithPDFKit(bill) {
         // Rows
         payments.forEach(pay => {
           doc.fontSize(8).font('Helvetica').fillColor('#334155');
-          doc.text(pay.date ? new Date(pay.date).toLocaleDateString('en-IN') : '-', 36, nextSectionY, { width: 70 });
+          doc.text(pay.date ? formatDateDDMMYYYY(pay.date) : '-', 36, nextSectionY, { width: 70 });
           doc.font('Helvetica-Bold').fillColor('#0f172a').text(pay.method || 'Cash', 110, nextSectionY, { width: 70 });
           doc.font('Helvetica').fillColor('#475569').text(formatPaymentDetailsText(pay), 185, nextSectionY, { width: 260 });
 
@@ -672,7 +673,7 @@ function buildTicketInvoiceHTML(bill) {
         <tbody style="color: #1e293b; font-weight: 600;">
           ${payments.map(pay => `
             <tr style="border-bottom: 1px solid #f1f5f9;">
-              <td style="padding: 5px 0; color: #334155;">${pay.date ? new Date(pay.date).toLocaleDateString('en-IN') : '-'}</td>
+              <td style="padding: 5px 0; color: #334155;">${pay.date ? formatDateDDMMYYYY(pay.date) : '-'}</td>
               <td style="padding: 5px 0; font-weight: 700; color: #0f172a;">${pay.method || 'Cash'}</td>
               <td style="padding: 5px 0; color: #475569; font-weight: 400;">${formatPaymentDetailsText(pay)}</td>
               <td style="padding: 5px 0; text-align: right; font-weight: 700; color: #059669;">₹${(parseFloat(pay.amount) || 0).toLocaleString('en-IN')}</td>
@@ -752,7 +753,7 @@ function buildTicketInvoiceHTML(bill) {
         <div style="margin-top: 10px; padding: 8px 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;">
           <p style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700; margin: 0 0 4px 0;">Ticket &amp; Journey Details (${bill.ticketType || 'Train'} • ${bill.tripMode || 'One Way'}):</p>
           <p style="font-size: 12.5px; font-weight: 700; color: #0f172a; margin: 0;">Route: ${routeStr}</p>
-          <p style="font-size: 12px; color: #334155; margin: 3px 0 0 0;">Travel Date: <strong>${bill.travelDate || 'Flexible'}</strong>${bill.tripMode === 'Round Trip' && bill.returnDate ? ` &nbsp;|&nbsp; Return: <strong>${bill.returnDate}</strong>` : ''}</p>
+          <p style="font-size: 12px; color: #334155; margin: 3px 0 0 0;">Travel Date: <strong>${formatDisplayDate(bill.travelDate, 'Flexible')}</strong>${bill.tripMode === 'Round Trip' && bill.returnDate ? ` &nbsp;|&nbsp; Return: <strong>${formatDisplayDate(bill.returnDate, '')}</strong>` : ''}</p>
           <p style="font-size: 12px; color: #334155; margin: 3px 0 0 0;">Passengers: <strong>${paxStr}</strong></p>
           ${(bill.carrierName || bill.travelClass || bill.pnrNumber) ? `
             <p style="font-size: 11.5px; color: #475569; margin: 3px 0 0 0;">
@@ -768,7 +769,7 @@ function buildTicketInvoiceHTML(bill) {
         </div>
         <div style="display: flex; justify-content: space-between; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid #e2e8f0;">
           <span style="font-size: 12px; font-weight: 700; color: #64748b;">Date:</span>
-          <span style="font-size: 12px; font-weight: 700; color: #0f172a;">${bill.billDate ? new Date(bill.billDate).toLocaleDateString('en-IN') : new Date().toLocaleDateString('en-IN')}</span>
+          <span style="font-size: 12px; font-weight: 700; color: #0f172a;">${formatDateDDMMYYYY(resolveEffectiveBillDate(bill.billDate, payments))}</span>
         </div>
         <div style="display: flex; justify-content: space-between;">
           <span style="font-size: 12px; font-weight: 700; color: #64748b;">Mode:</span>
@@ -937,7 +938,7 @@ function generateTicketWithPDFKit(bill) {
       curY += 12;
       doc.fontSize(9.5).font('Helvetica-Bold').fillColor('#0f172a').text(`Route: ${routeStr}`, 36, curY, { width: 330 });
       curY += 13;
-      const dateLine = `Travel Date: ${bill.travelDate || 'Flexible'}${bill.tripMode === 'Round Trip' && bill.returnDate ? ` | Return: ${bill.returnDate}` : ''}`;
+      const dateLine = `Travel Date: ${formatDisplayDate(bill.travelDate, 'Flexible')}${bill.tripMode === 'Round Trip' && bill.returnDate ? ` | Return: ${formatDisplayDate(bill.returnDate, '')}` : ''}`;
       doc.fontSize(8.5).font('Helvetica').fillColor('#334155').text(dateLine, 36, curY, { width: 330 });
       curY += 12;
       doc.fontSize(8.5).font('Helvetica-Bold').fillColor('#312e81').text(`Passengers: ${paxStr}`, 36, curY, { width: 330 });
@@ -953,7 +954,8 @@ function generateTicketWithPDFKit(bill) {
       doc.fillColor('#312e81').text(bill.billNumber || 'TKT-0000', 440, 148, { align: 'right', width: 110 });
       doc.moveTo(390, 161).lineTo(549, 161).strokeColor('#e2e8f0').lineWidth(0.8).stroke();
       doc.fillColor('#64748b').text('Date:', 390, 166);
-      doc.fillColor('#0f172a').text(bill.billDate ? new Date(bill.billDate).toLocaleDateString('en-IN') : new Date().toLocaleDateString('en-IN'), 440, 166, { align: 'right', width: 110 });
+      const payments = Array.isArray(bill.payments) ? bill.payments : [];
+      doc.fillColor('#0f172a').text(formatDateDDMMYYYY(resolveEffectiveBillDate(bill.billDate, payments)), 440, 166, { align: 'right', width: 110 });
       doc.moveTo(390, 179).lineTo(549, 179).strokeColor('#e2e8f0').lineWidth(0.8).stroke();
       doc.fillColor('#64748b').text('Mode:', 390, 184);
       doc.fillColor('#0f172a').text(bill.ticketType || 'Train', 440, 184, { align: 'right', width: 110 });
@@ -1059,7 +1061,6 @@ function generateTicketWithPDFKit(bill) {
       }
 
       // ── Payment History ──
-      const payments = Array.isArray(bill.payments) ? bill.payments : [];
       let nextSectionY = Math.max(sY, tableTop + tableHeight + 110);
 
       if (payments.length > 0 && nextSectionY < 710) {
@@ -1079,7 +1080,7 @@ function generateTicketWithPDFKit(bill) {
         payments.forEach(pay => {
           if (nextSectionY > 725) return;
           doc.fontSize(8).font('Helvetica').fillColor('#334155');
-          doc.text(pay.date ? new Date(pay.date).toLocaleDateString('en-IN') : '-', 36, nextSectionY, { width: 70 });
+          doc.text(pay.date ? formatDateDDMMYYYY(pay.date) : '-', 36, nextSectionY, { width: 70 });
           doc.font('Helvetica-Bold').fillColor('#0f172a').text(pay.method || 'Cash', 110, nextSectionY, { width: 70 });
           doc.font('Helvetica').fillColor('#475569').text(formatPaymentDetailsText(pay), 185, nextSectionY, { width: 260 });
 

@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { Printer, FileText } from 'lucide-react';
 import { formatPaymentDetailsText } from '../utils/paymentUtils';
+import { formatDateDDMMYYYY, formatDisplayDate } from '../utils/dateUtils';
 
 function formatPax(bill) {
   const parts = [];
@@ -122,8 +123,8 @@ export default function TicketBillPrintPage() {
               </p>
               <p className="font-bold text-sm text-slate-900">Route: {routeStr}</p>
               <p className="text-xs text-slate-700 mt-0.5">
-                Travel Date: <strong>{bill.travelDate || 'Flexible'}</strong>
-                {bill.tripMode === 'Round Trip' && bill.returnDate ? ` | Return: ${bill.returnDate}` : ''}
+                Travel Date: <strong>{formatDisplayDate(bill.travelDate, 'Flexible')}</strong>
+                {bill.tripMode === 'Round Trip' && bill.returnDate ? ` | Return: ${formatDisplayDate(bill.returnDate, '')}` : ''}
               </p>
               <p className="text-xs font-bold text-indigo-900 mt-0.5">Passengers: {paxStr}</p>
               {(bill.carrierName || bill.travelClass || bill.pnrNumber) && (
@@ -141,7 +142,7 @@ export default function TicketBillPrintPage() {
             </div>
             <div className="flex justify-between mb-1 pb-1 border-b border-slate-200">
               <span className="text-xs font-bold text-slate-500">Date:</span>
-              <span className="text-xs font-bold text-slate-900">{new Date(bill.billDate).toLocaleDateString('en-IN')}</span>
+              <span className="text-xs font-bold text-slate-900">{formatDateDDMMYYYY(bill.billDate)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-xs font-bold text-slate-500">Mode:</span>
@@ -243,7 +244,7 @@ export default function TicketBillPrintPage() {
               <tbody className="text-slate-800 font-semibold divide-y divide-slate-100">
                 {bill.payments.map((pay, i) => (
                   <tr key={i}>
-                    <td className="py-1 text-slate-700">{new Date(pay.date).toLocaleDateString('en-IN')}</td>
+                    <td className="py-1 text-slate-700">{formatDateDDMMYYYY(pay.date)}</td>
                     <td className="py-1 font-bold text-slate-900">{pay.method}</td>
                     <td className="py-1 text-slate-600 font-normal">{formatPaymentDetailsText(pay)}</td>
                     <td className="py-1 text-right font-bold text-emerald-600">₹{(pay.amount || 0).toLocaleString('en-IN')}</td>
