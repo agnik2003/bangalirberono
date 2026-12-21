@@ -1161,7 +1161,7 @@ Thank you for choosing Bangalir Berano!`;
   const handleDeleteBill = async (id) => {
     if (!window.confirm('Delete this bill?')) return;
     const res = await authFetch(`${API}/bills/${id}`, { method: 'DELETE' });
-    if (res.ok) { fetchBills(); }
+    if (res.ok) { fetchBills(); fetchCustomers(); }
   };
   const handleDeleteTicketBill = async (id) => {
     if (!window.confirm('Delete this ticket bill?')) return;

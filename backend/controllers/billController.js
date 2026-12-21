@@ -1,6 +1,9 @@
 const Bill = require('../models/Bill');
 const InvoiceItem = require('../models/InvoiceItem');
 const Payment = require('../models/Payment');
+const Customer = require('../models/Customer');
+const Booking = require('../models/Booking');
+const Enquiry = require('../models/Enquiry');
 const { generateBillPDF } = require('../utils/pdfGenerator');
 const { resolveEffectiveBillDate } = require('../utils/dateUtils');
 const { trackCustomerInteraction } = require('./customerController');
@@ -312,11 +315,60 @@ exports.updateBill = async (req, res) => {
 
 exports.deleteBill = async (req, res) => {
   try {
+    const bill = await Bill.findById(req.params.id);
+    if (!bill) {
+      return res.status(404).json({ success: false, error: 'Bill not found' });
+    }
+
     await Bill.findByIdAndDelete(req.params.id);
     await InvoiceItem.deleteMany({ billId: req.params.id });
     await Payment.deleteMany({ billId: req.params.id });
 
-    // Note: We don't delete the customer, but we can log the deletion if needed.
+    // Remove this bill's interaction and clean up customer if they only existed for this bill
+    const rawPhone = (bill.customerPhone || '').trim();
+    const cleanPhone = rawPhone.replace(/[^\d]/g, '');
+    const cleanName = (bill.customerName || '').trim();
+    const escapedName = cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const escapedPhone = rawPhone.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+    const phoneRegex = cleanPhone.length >= 10
+      ? new RegExp(cleanPhone.slice(-10) + '$')
+      : (escapedPhone ? new RegExp(`^${escapedPhone}$`) : null);
+    const nameRegex = cleanName ? new RegExp(`^${escapedName}$`, 'i') : null;
+
+    if (phoneRegex || nameRegex) {
+      let customer = null;
+      if (phoneRegex && nameRegex) {
+        customer = await Customer.findOne({ name: nameRegex, phone: phoneRegex });
+      }
+      if (!customer && phoneRegex) {
+        customer = await Customer.findOne({ phone: phoneRegex });
+      }
+      if (!customer && !phoneRegex && nameRegex) {
+        customer = await Customer.findOne({ name: nameRegex });
+      }
+
+      if (customer) {
+        customer.interactions = (customer.interactions || []).filter(
+          int => !(int.type === 'Bill' && int.details && bill.billNumber && int.details.includes(bill.billNumber))
+        );
+
+        const billQuery = phoneRegex ? { customerPhone: phoneRegex } : { customerName: nameRegex };
+        const personQuery = phoneRegex ? { phone: phoneRegex } : { name: nameRegex };
+
+        const [otherBill, hasBooking, hasEnquiry] = await Promise.all([
+          Bill.findOne(billQuery).lean(),
+          Booking.findOne(personQuery).lean(),
+          Enquiry.findOne(personQuery).lean(),
+        ]);
+
+        if (!otherBill && !hasBooking && !hasEnquiry && customer.interactions.length === 0) {
+          await Customer.findByIdAndDelete(customer._id);
+        } else {
+          await customer.save();
+        }
+      }
+    }
 
     res.status(200).json({ success: true, message: 'Bill deleted' });
   } catch (error) {
