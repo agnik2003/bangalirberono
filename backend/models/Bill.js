@@ -19,6 +19,6 @@ const billSchema = new mongoose.Schema({
   paymentStatus: { type: String, default: 'PENDING' },
   billDate: { type: Date, default: Date.now },
   billNumber: { type: String, required: true, unique: true }
-});
+}, { timestamps: true });
 
 module.exports = mongoose.model('Bill', billSchema);

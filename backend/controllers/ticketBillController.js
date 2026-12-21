@@ -2,6 +2,22 @@ const TicketBill = require('../models/TicketBill');
 const { generateTicketBillPDF } = require('../utils/pdfGenerator');
 const { resolveEffectiveBillDate } = require('../utils/dateUtils');
 
+async function getNextTicketBillNumber(minNum = 1) {
+  const existingNums = await TicketBill.find({}, { billNumber: 1 }).lean();
+  let maxNum = 0;
+  for (const b of existingNums) {
+    if (b.billNumber && b.billNumber.startsWith('TKT-')) {
+      const n = parseInt(b.billNumber.split('-')[1], 10);
+      if (Number.isFinite(n) && n > maxNum) maxNum = n;
+    }
+  }
+  const nextNum = Math.max(maxNum + 1, minNum);
+  return {
+    num: nextNum,
+    billNumber: `TKT-${String(nextNum).padStart(4, '0')}`,
+  };
+}
+
 function normalizeTicketItemsAndTotals(payload) {
   const pricingMode = payload.pricingMode === 'per_head' ? 'per_head' : 'total';
   const baseTicketCost = Math.max(0, parseFloat(payload.baseTicketCost) || 0);
@@ -108,17 +124,6 @@ exports.createTicketBill = async (req, res) => {
       return res.status(400).json({ success: false, error: 'Amount Paid cannot be greater than Total Amount.' });
     }
 
-    // Generate next unique TKT-XXXX number safely
-    const existingNums = await TicketBill.find({}, { billNumber: 1 }).lean();
-    let maxNum = 0;
-    for (const b of existingNums) {
-      if (b.billNumber && b.billNumber.startsWith('TKT-')) {
-        const n = parseInt(b.billNumber.split('-')[1], 10);
-        if (!isNaN(n) && n > maxNum) maxNum = n;
-      }
-    }
-    const billNumber = `TKT-${String(maxNum + 1).padStart(4, '0')}`;
-
     const payments = [];
     if (advancePaid > 0) {
       payments.push({
@@ -141,29 +146,43 @@ exports.createTicketBill = async (req, res) => {
     const dueAmount = Math.max(0, calc.totalAmount - advancePaid);
     const paymentStatus = advancePaid === 0 ? 'PENDING' : (advancePaid >= calc.totalAmount && calc.totalAmount > 0 ? 'PAID' : 'PARTIALLY PAID');
 
-    const created = await TicketBill.create({
-      customerName: customerName.trim(),
-      customerPhone: customerPhone.trim(),
-      customerEmail: (customerEmail || '').trim(),
-      customerAddress: (customerAddress || '').trim(),
-      ticketType: ticketType || 'Train',
-      tripMode: tripMode || 'One Way',
-      fromLocation: (fromLocation || '').trim(),
-      toLocation: (toLocation || '').trim(),
-      travelDate: (travelDate || '').trim(),
-      returnDate: (returnDate || '').trim(),
-      carrierName: (carrierName || '').trim(),
-      travelClass: (travelClass || '').trim(),
-      pnrNumber: (pnrNumber || '').trim(),
-      notes: (notes || '').trim(),
-      ...calc,
-      advancePaid,
-      dueAmount,
-      paymentStatus,
-      payments,
-      billDate: billDate ? new Date(billDate) : new Date(),
-      billNumber,
-    });
+    let created = null;
+    let minCandidate = 1;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const next = await getNextTicketBillNumber(minCandidate);
+      try {
+        created = await TicketBill.create({
+          customerName: customerName.trim(),
+          customerPhone: customerPhone.trim(),
+          customerEmail: (customerEmail || '').trim(),
+          customerAddress: (customerAddress || '').trim(),
+          ticketType: ticketType || 'Train',
+          tripMode: tripMode || 'One Way',
+          fromLocation: (fromLocation || '').trim(),
+          toLocation: (toLocation || '').trim(),
+          travelDate: (travelDate || '').trim(),
+          returnDate: (returnDate || '').trim(),
+          carrierName: (carrierName || '').trim(),
+          travelClass: (travelClass || '').trim(),
+          pnrNumber: (pnrNumber || '').trim(),
+          notes: (notes || '').trim(),
+          ...calc,
+          advancePaid,
+          dueAmount,
+          paymentStatus,
+          payments,
+          billDate: billDate ? new Date(billDate) : new Date(),
+          billNumber: next.billNumber,
+        });
+        break;
+      } catch (createErr) {
+        if (createErr && createErr.code === 11000 && createErr.keyPattern && createErr.keyPattern.billNumber && attempt < 4) {
+          minCandidate = next.num + 1;
+          continue;
+        }
+        throw createErr;
+      }
+    }
 
     res.status(201).json({ success: true, message: 'Ticket bill created', data: created });
   } catch (error) {

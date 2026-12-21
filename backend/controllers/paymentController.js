@@ -26,8 +26,8 @@ exports.addPayment = async (req, res) => {
     const amount = parseFloat(req.body.amount) || 0;
     if (amount <= 0) return res.status(400).json({ success: false, error: 'Payment amount must be greater than zero.' });
 
-    if (amount > bill.dueAmount && bill.dueAmount > 0) {
-      return res.status(400).json({ success: false, error: `Payment cannot be greater than the remaining balance of ₹${bill.dueAmount}.` });
+    if (amount > Math.max(0, bill.dueAmount)) {
+      return res.status(400).json({ success: false, error: `Payment cannot be greater than the remaining balance of ₹${Math.max(0, bill.dueAmount)}.` });
     }
 
     const newPayment = new Payment({
@@ -49,11 +49,14 @@ exports.updatePayment = async (req, res) => {
     const payment = await Payment.findById(req.params.id);
     if (!payment) return res.status(404).json({ success: false, error: 'Payment not found' });
 
-    const newAmount = parseFloat(req.body.amount);
-    if (newAmount !== undefined) {
-      if (newAmount <= 0) return res.status(400).json({ success: false, error: 'Payment amount must be greater than zero.' });
+    if (req.body.amount !== undefined) {
+      const newAmount = parseFloat(req.body.amount);
+      if (!Number.isFinite(newAmount) || newAmount <= 0) {
+        return res.status(400).json({ success: false, error: 'Payment amount must be greater than zero.' });
+      }
       
       const bill = await Bill.findById(payment.billId);
+      if (!bill) return res.status(404).json({ success: false, error: 'Associated bill not found' });
       // Verify if new amount would exceed bill total (subtract old amount, add new amount)
       const otherPaymentsTotal = bill.advancePaid - payment.amount;
       if (otherPaymentsTotal + newAmount > bill.totalAmount) {

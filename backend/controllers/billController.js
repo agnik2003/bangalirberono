@@ -5,6 +5,22 @@ const { generateBillPDF } = require('../utils/pdfGenerator');
 const { resolveEffectiveBillDate } = require('../utils/dateUtils');
 const { trackCustomerInteraction } = require('./customerController');
 
+async function getNextBillNumber(minNum = 1) {
+  const existingBills = await Bill.find({}, { billNumber: 1 }).lean();
+  let maxNum = 0;
+  for (const b of existingBills) {
+    if (b.billNumber && b.billNumber.startsWith('BB-')) {
+      const n = parseInt(b.billNumber.split('-')[1], 10);
+      if (Number.isFinite(n) && n > maxNum) maxNum = n;
+    }
+  }
+  const nextNum = Math.max(maxNum + 1, minNum);
+  return {
+    num: nextNum,
+    billNumber: `BB-${nextNum.toString().padStart(4, '0')}`,
+  };
+}
+
 // Download Bill as PDF
 exports.downloadBillPDF = async (req, res) => {
   try {
@@ -41,6 +57,7 @@ exports.downloadBillPDF = async (req, res) => {
 exports.createBill = async (req, res) => {
   try {
     const billData = { ...req.body };
+    delete billData.billNumber;
     if (!billData.bookingId || typeof billData.bookingId !== 'string' || !billData.bookingId.trim()) {
       delete billData.bookingId;
     } else {
@@ -74,16 +91,6 @@ exports.createBill = async (req, res) => {
       }
     }
 
-    const lastBill = await Bill.findOne().sort({ createdAt: -1, billDate: -1 });
-    let nextNum = 1;
-    if (lastBill && lastBill.billNumber && lastBill.billNumber.startsWith('BB-')) {
-      const parts = lastBill.billNumber.split('-');
-      if (parts.length === 2 && !isNaN(parts[1])) {
-        nextNum = parseInt(parts[1]) + 1;
-      }
-    }
-    const billNumber = `BB-${nextNum.toString().padStart(4, '0')}`;
-
     let items = billData.items || [];
     let subtotal = 0;
 
@@ -111,18 +118,34 @@ exports.createBill = async (req, res) => {
     let dueAmount = calculatedTotal - advancePaid;
     let paymentStatus = advancePaid === 0 ? 'PENDING' : (advancePaid >= calculatedTotal ? 'PAID' : 'PARTIALLY PAID');
 
-    const newBill = new Bill({
-      ...billData,
-      totalAmount: calculatedTotal,
-      subtotal,
-      discount,
-      tax,
-      advancePaid,
-      dueAmount,
-      paymentStatus,
-      billNumber
-    });
-    await newBill.save();
+    let newBill = null;
+    let billNumber = '';
+    let minCandidate = 1;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const next = await getNextBillNumber(minCandidate);
+      billNumber = next.billNumber;
+      newBill = new Bill({
+        ...billData,
+        totalAmount: calculatedTotal,
+        subtotal,
+        discount,
+        tax,
+        advancePaid,
+        dueAmount,
+        paymentStatus,
+        billNumber
+      });
+      try {
+        await newBill.save();
+        break;
+      } catch (saveErr) {
+        if (saveErr && saveErr.code === 11000 && saveErr.keyPattern && saveErr.keyPattern.billNumber && attempt < 4) {
+          minCandidate = next.num + 1;
+          continue;
+        }
+        throw saveErr;
+      }
+    }
 
     // Save items
     if (items.length > 0) {
@@ -264,6 +287,7 @@ exports.updateBill = async (req, res) => {
     let paymentStatus = advancePaid === 0 ? 'PENDING' : (advancePaid >= calculatedTotal ? 'PAID' : 'PARTIALLY PAID');
 
     const updateData = { ...req.body };
+    delete updateData.billNumber;
     if (!updateData.bookingId || typeof updateData.bookingId !== 'string' || !updateData.bookingId.trim()) {
       delete updateData.bookingId;
     }

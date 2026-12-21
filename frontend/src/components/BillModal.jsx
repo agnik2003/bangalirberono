@@ -585,6 +585,10 @@ export default function BillModal({
       });
       const data = await res.json();
       if (data.success) {
+        if (bill) {
+          await fetchBill(data.data._id);
+          setViewMode('view');
+        }
         if (onSaved) onSaved(data.data);
       } else {
         setError(data.error || 'Failed to save bill');
